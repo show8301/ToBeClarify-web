@@ -7,7 +7,7 @@
 .adminSidebarBgm {
   display: flex;
   justify-content: center;
-  margin-block: -8px 12px;
+  margin-block: 16px 0;
 }
 
 .adminLoginShell:has(.adminLoginBgm .bgmControls) {

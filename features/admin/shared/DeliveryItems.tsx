@@ -12,7 +12,8 @@ export function parseDeliveryItems(value: unknown): DeliveryItem[] {
 }
 
 export function DeliveryItems({ items }: { items: DeliveryItem[] }) {
-  if (!items.length) return <div>遊戲內品項：尚未取得，請確認餐點內容。</div>;
-  return <div>遊戲內品項（每份，依目前設定）：{items.map((item, index) =>
-    <span key={index}>{index > 0 ? "、" : ""}{item.gameItemName || `未設定（${item.menuItemName}）`}{item.quantityPerUnit > 1 ? ` × ${item.quantityPerUnit}` : ""}</span>)}</div>;
+  const names = items.flatMap(item => item.gameItemName ? [item.gameItemName] : []);
+  if (!names.length) return null;
+  return <div>{names.map((name, index) =>
+    <span key={`${name}-${index}`}>{index > 0 ? "、" : ""}{name}</span>)}</div>;
 }

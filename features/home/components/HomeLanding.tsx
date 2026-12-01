@@ -1,6 +1,8 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import type { HomeData, PricingRule } from "@/features/site/types";
 
@@ -44,6 +46,7 @@ export default function HomeLanding({home,pricingRules:initialPricingRules=[]}:H
   const [aboutLoaded,setAboutLoaded]=useState(false);
   const [loadedEvents,setLoadedEvents]=useState<Record<string,boolean>>({});
   const adminTriggerClicks=useRef(0);
+  const router=useRouter();
   const reduceMotion=useReducedMotion();
   const images=slides.length?slides:shopInfo.heroImage?[{id:"hero",imageUrl:shopInfo.heroImage,displaySeconds:10}]:[];
   const current=images[slide%Math.max(images.length,1)];
@@ -113,7 +116,7 @@ export default function HomeLanding({home,pricingRules:initialPricingRules=[]}:H
     adminTriggerClicks.current+=1;
     if(adminTriggerClicks.current<5)return;
     adminTriggerClicks.current=0;
-    window.location.assign("/admin/login");
+    router.push("/admin/login");
   }
 
   function markEventLoaded(id:string){
@@ -145,7 +148,7 @@ export default function HomeLanding({home,pricingRules:initialPricingRules=[]}:H
         <div className="home-hero-description"><p>{shopInfo.subtitle}</p></div>
         <div className="home-hero-actions">
           <div className={`home-business-status is-${businessStatus}`}><b role="status"><i aria-hidden="true"/><span><small>LIVE STATUS</small>{businessStatus==="open"?"營業中":businessStatus==="closed"?"店休中":"狀態更新中"}</span></b><span>{shopInfo.openHours}</span></div>
-          {livePageVisibility.staff&&<a href="/staff"><span>MEET THE DREAMERS</span><i aria-hidden="true">↗</i></a>}
+          {livePageVisibility.staff&&<Link href="/staff"><span>MEET THE DREAMERS</span><i aria-hidden="true">↗</i></Link>}
         </div>
       </motion.div>
       <div className="home-hero-ticket"><span>SERVER</span><b>{shopInfo.server}</b><span>ADDRESS</span><b>{shopInfo.address}</b><em><a className="home-admin-trigger" href="/admin/login" onClick={openAdminAfterFiveClicks} aria-label="開啟後台登入頁">LD</a> · 2026</em></div>
@@ -170,8 +173,8 @@ export default function HomeLanding({home,pricingRules:initialPricingRules=[]}:H
     </section>
 
     {!!home.carousels.length&&<section className="home-events">
-      <header><div><span>EORZEA WEEKLY</span><h2>本期夢境</h2></div><a href="/gallery">VIEW ALL REPORTS ↗</a></header>
-      <div className="home-event-track">{home.carousels.map((event,index)=><a href={`/gallery/${event.albumId}`} className={`home-event-card${loadedEvents[event.id]?" is-image-loaded":""}`} key={event.id}><img src={event.imageUrl} alt={event.title} loading="lazy" decoding="async" onLoad={()=>markEventLoaded(event.id)} onError={()=>markEventLoaded(event.id)}/><span>{event.eventTime}</span><div><small>REPORT / {String(index+1).padStart(2,"0")}</small><h3>{event.title}</h3><p>{event.summary}</p><b>{event.ctaLabel} ↗</b></div></a>)}</div>
+      <header><div><span>EORZEA WEEKLY</span><h2>本期夢境</h2></div><Link href="/gallery">VIEW ALL REPORTS ↗</Link></header>
+      <div className="home-event-track">{home.carousels.map((event,index)=><Link href={`/gallery/${event.albumId}`} className={`home-event-card${loadedEvents[event.id]?" is-image-loaded":""}`} key={event.id}><img src={event.imageUrl} alt={event.title} loading="lazy" decoding="async" onLoad={()=>markEventLoaded(event.id)} onError={()=>markEventLoaded(event.id)}/><span>{event.eventTime}</span><div><small>REPORT / {String(index+1).padStart(2,"0")}</small><h3>{event.title}</h3><p>{event.summary}</p><b>{event.ctaLabel} ↗</b></div></Link>)}</div>
     </section>}
 
     <section className="home-rules">
@@ -179,6 +182,6 @@ export default function HomeLanding({home,pricingRules:initialPricingRules=[]}:H
       <ol>{home.shopRules.map((rule,index)=><li key={rule.id}><span>{String(index+1).padStart(2,"0")}</span><div><p>{rule.ruleText}</p>{rule.ruleNote&&<small>{rule.ruleNote}</small>}</div></li>)}</ol>
     </section>
 
-    <section className="home-final-cta"><span>READY TO ENTER?</span><h2>今晚，想遇見<br/>哪一場夢？</h2><div>{livePageVisibility.staff&&<a href="/staff">店員一覽</a>}</div></section>
+    <section className="home-final-cta"><span>READY TO ENTER?</span><h2>今晚，想遇見<br/>哪一場夢？</h2><div>{livePageVisibility.staff&&<Link href="/staff">店員一覽</Link>}</div></section>
   </div>;
 }

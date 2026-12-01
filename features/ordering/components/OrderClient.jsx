@@ -7,6 +7,8 @@ import { InlineHelp } from '@/components/InlineHelp';
 import { NominationModeCard } from './NominationModeCard';
 import { OrderNavigation } from './OrderNavigation';
 import { OrderThemeToggle, useOrderTheme } from './OrderThemeToggle';
+import { BgmControls } from '@/components/bgm/BgmControls';
+import Link from 'next/link';
 
 import { useEffect, useRef, useState } from 'react';
 import { orderingApi } from '../api/client.js';
@@ -167,10 +169,11 @@ export default function OrderClient() {
   return (
     <main className={`orderShell orderCustomerShell${orderTheme.isDark ? ' isDark' : ''}`}>
       <header className="orderTopbar">
-        <a href="/" className="orderBrand"><img src="/favicon.ico" alt="" /><span><strong>清醒夢</strong><small>LUCID DREAM / ORDER</small></span></a>
+        <Link href="/" className="orderBrand"><img src="/favicon.ico" alt="" /><span><strong>清醒夢</strong><small>LUCID DREAM / ORDER</small></span></Link>
         <div className="orderSessionChip"><span>今日點餐</span><strong>{session.customerName}</strong><small>ID {session.gameId}</small></div>
         <div className="orderCredit"><span>可折抵餘額</span><strong>{money(session.remainingMealCredit)}</strong></div>
         <OrderThemeToggle isDark={orderTheme.isDark} ready={orderTheme.ready} onToggle={orderTheme.toggle} />
+        <div className="orderBgm"><BgmControls /></div>
       </header>
       <CustomerOrderingStatus context={businessContext} session={session} />
       {catalog.settings.nominationPaused ? <div className="orderPauseBanner">目前暫停受理指名服務；一般餐點與小費仍可正常加點。</div> : null}
@@ -219,7 +222,8 @@ function OrderAccess({ notice, onAccess, onRecover, loading, theme }) {
   return (
     <main className={`orderGate${theme.isDark ? ' isDark' : ''}`}><section className="orderGateCard">
       <OrderThemeToggle isDark={theme.isDark} ready={theme.ready} onToggle={theme.toggle} />
-      <a href="/" className="orderBrand"><img src="/favicon.ico" alt="" /><span><strong>清醒夢</strong><small>LUCID DREAM / ORDER</small></span></a>
+      <Link href="/" className="orderBrand"><img src="/favicon.ico" alt="" /><span><strong>清醒夢</strong><small>LUCID DREAM / ORDER</small></span></Link>
+      <div className="orderBgm"><BgmControls /></div>
       <p className="orderEyebrow">TODAY&apos;S ORDER PASS</p><h1>{showRecover ? '請洽店員' : '輸入今日點餐碼'}</h1>
       <p>{showRecover ? '向店員取得六位數協助碼，填寫人物 ID 並選擇角色所屬伺服器，即可找回今天的點餐網址。' : '若由店員提供專屬網址，頁面會自動帶入；也可手動貼上點餐碼。'}</p>
       {notice.message ? <div className={`orderNotice ${notice.error ? 'isError' : ''}`}>{notice.message}</div> : null}

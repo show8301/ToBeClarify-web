@@ -1,5 +1,6 @@
 "use client";
 import {AdminNotificationsPage} from '@/features/admin/notifications/AdminNotificationCenter';
+import { AdminBgmPage } from '@/features/admin/bgm/AdminBgmPage';
 import {NotificationOrderPage} from '@/features/admin/notifications/NotificationOrderPage';
 
 export function AdminNotificationOrderRoute({orderId}) {
@@ -154,3 +155,7 @@ function AdminError({ error }) {
 }
 
 export function AdminNotificationsRoute(){return <AdminProtectedRoute><AdminNotificationsPage/></AdminProtectedRoute>;}
+
+export function AdminBgmRoute() {
+  return <AdminProtectedRoute><AdminBgmPage /></AdminProtectedRoute>;
+}

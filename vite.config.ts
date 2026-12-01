@@ -29,6 +29,28 @@ export default defineConfig(async () => {
         viteEnvironment: { name: "rsc", childEnvironments: ["ssr"] },
         config: localBindingConfig,
       }),
+      {
+        name: "preserve-client-navigation-exports",
+        apply: "build",
+        async buildStart() {
+          if (this.environment.name !== "client") return;
+
+          // Rolldown 1.0.1 can merge this static/dynamic dependency into the
+          // browser entry and lose its namespace exports. Link then calls
+          // undefined navigation/prefetch functions. Preserve only this
+          // module's public interface, not every client entry's exports.
+          const navigation = await this.resolve("next/navigation");
+          if (!navigation || navigation.external) {
+            throw new Error("Cannot resolve the client navigation runtime.");
+          }
+          this.emitFile({
+            type: "chunk",
+            id: navigation.id,
+            name: "vinext-navigation",
+            preserveSignature: "strict",
+          });
+        },
+      },
     ],
   };
 });

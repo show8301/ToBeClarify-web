@@ -2,7 +2,7 @@ import { publicClientApiUrl } from "@/lib/server/upstream-config";
 
 export const dynamic = "force-dynamic";
 
-const allowedResources = new Set(["home", "menu"]);
+const allowedResources = new Set(["home", "menu", "bgm"]);
 
 export async function GET(_request: Request, context: { params: Promise<{ resource: string }> }) {
   const { resource } = await context.params;
@@ -14,7 +14,7 @@ export async function GET(_request: Request, context: { params: Promise<{ resour
     const upstream = await fetch(publicClientApiUrl(`/${resource}`), {
       cache: "no-store",
       headers: { Accept: "application/json" },
-      signal: AbortSignal.timeout(3500),
+      signal: AbortSignal.any([_request.signal, AbortSignal.timeout(3500)]),
     });
     const body = await upstream.text();
     return new Response(body, {

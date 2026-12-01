@@ -32,6 +32,7 @@
 @import "./layers/70-section-spacing.css";
 @import "./layers/80-menu-cards.css";
 @import "./layers/90-business-calendar.css";
+@import "./bgm.css";
 @import "../shared/select.css";
 @import "../shared/icon-actions.css";
 ```
@@ -51,6 +52,8 @@
 | 公開站 | 無 | 根 layout 的公開樣式已包含首頁狀態標籤 |
 | `/admin` | [styles/admin/site.css](../styles/admin/site.css) | 由後台 layout 載入，保留入口內所有 `@import` 的順序 |
 | `/order` 及點餐預覽 | [styles/ordering/site.css](../styles/ordering/site.css) | 由相應頁面載入，順序為 `base.css` → `modern.css` → `customer-workspace.css` → `shared/inline-help.css` → `shared/select.css` → `shared/icon-actions.css` |
+
+網站 BGM 需先有已啟用的播放清單，才會顯示控制列。驗收可用隔離資料確認桌機與手機頁首、登入卡片和後台側欄，以及站內切頁、試聽還原、播放／音量／靜音偏好。使用隔離資料時標明驗證範圍，避免與真實 API、檔案儲存及部署驗證混淆。
 
 ### 顧客點餐導覽與預約方式（2026-11-03）
 

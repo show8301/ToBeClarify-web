@@ -17,4 +17,13 @@
       </customHeaders>
     </httpProtocol>
   </system.webServer>
+  <location path="api/admin/bgm/tracks">
+    <system.webServer>
+      <security>
+        <requestFiltering>
+          <requestLimits maxAllowedContentLength="4294967295" />
+        </requestFiltering>
+      </security>
+    </system.webServer>
+  </location>
 </configuration>

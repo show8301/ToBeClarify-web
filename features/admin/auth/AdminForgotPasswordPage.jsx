@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { BgmControls } from '@/components/bgm/BgmControls';
 import { adminApi, ApiError } from '@/features/admin/api/client.js';
 import { AdminButton } from '@/features/admin/shared/AdminShared.jsx';
 
@@ -52,6 +53,7 @@ export function AdminForgotPasswordPage({ navigate }) {
 
   return (
     <main className="adminLoginShell">
+      <div className="adminLoginBgm"><BgmControls /></div>
       <section className="adminLoginCard" aria-labelledby="admin-forgot-password-title">
         <div className="adminLoginBrand">
           <span className="adminLoginMark"><img src="/favicon.ico" alt="" /></span>

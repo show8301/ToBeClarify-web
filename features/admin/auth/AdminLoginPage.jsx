@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import Link from 'next/link';
+import { BgmControls } from '@/components/bgm/BgmControls';
 import { adminApi, ApiError } from '@/features/admin/api/client.js';
 import { useAdminAuth } from '@/features/admin/auth/AdminAuthContext';
 import { AdminButton, AdminDialog } from '@/features/admin/shared/AdminShared.jsx';
@@ -70,6 +72,7 @@ export function AdminLoginPage({ navigate }) {
 
   return (
     <main className="adminLoginShell">
+      <div className="adminLoginBgm"><BgmControls /></div>
       <section className="adminLoginCard" aria-labelledby="admin-login-title">
         <div className="adminLoginBrand">
           <span className="adminLoginMark"><img src="/favicon.ico" alt="" /></span>
@@ -121,9 +124,9 @@ export function AdminLoginPage({ navigate }) {
           <button className="adminGhostButton adminRegisterButton" type="button" onClick={() => { setIsRegisterOpen(true); setRegisterError(null); setRegisterSuccess(''); }} disabled={isSubmitting}>
             註冊店員帳號
           </button>
-          <a className="adminForgotPasswordLink" href="/admin/forgot-password">
+          <Link className="adminForgotPasswordLink" href="/admin/forgot-password">
             忘記密碼？
-          </a>
+          </Link>
         </form>
       </section>
 

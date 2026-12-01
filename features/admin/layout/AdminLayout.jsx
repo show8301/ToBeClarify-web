@@ -4,6 +4,7 @@ import { useAdminAuth } from '@/features/admin/auth/AdminAuthContext';
 import { AdminButton } from '@/features/admin/shared/AdminShared.jsx';
 import { AdminToolbarRefreshSlot } from '@/features/admin/shared/AdminToolbar';
 import { AdminBackToTop } from '@/features/admin/shared/AdminBackToTop';
+import { BgmControls } from '@/components/bgm/BgmControls';
 
 const allGroups = [
   { label: '營運', items: [
@@ -11,6 +12,7 @@ const allGroups = [
     { route: '/admin/order-list', label: '訂單查詢', index: '02', roles: ['developer', 'manager', 'clerk'] },
     { route: '/admin/rooms/service', label: '包廂訂購', index: '03', roles: ['developer', 'manager', 'clerk'] },
     { route: '/admin/notifications', label: '通知中心', index: '04', roles: ['developer','manager','clerk'] },
+    { route: '/admin/bgm', label: '音樂播放', index: '05', roles: ['developer', 'manager', 'clerk'] },
   ] },
   { label: '營運管理', items: [
     { route: '/admin/overview', label: '營運總覽', index: '11', roles: ['developer', 'manager', 'clerk'] },
@@ -90,6 +92,7 @@ export function AdminLayout({ route, navigate, children }) {
             <span />
             <span />
           </button>
+          <div className="adminSidebarBgm"><BgmControls /></div>
           <nav className={`adminNav ${isMenuOpen ? 'isOpen' : ''}`} aria-label="後台功能選單">
             {groups.map((group) => <section className="adminNavGroup" key={group.label}>
               <p className="adminNavLabel">{group.label}</p>

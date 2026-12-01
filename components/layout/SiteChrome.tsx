@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { HomePageVisibility, NavigationItem, ShopInfo } from "@/features/site/types";
+import { BgmControls } from "@/components/bgm/BgmControls";
 
 const pathAliases:Record<string,string> = { "/home":"/", "/event":"/gallery" };
 const resolvePath = (path:string) => pathAliases[path] ?? path;
@@ -190,7 +191,10 @@ export default function SiteChrome({navigation,shopInfo,pageVisibility,menuHidde
         <img className="site-brand-mark" src="/favicon.ico" alt="" aria-hidden="true" />
         <span className="site-brand-copy"><strong>{shopInfo.name||"清醒夢"}</strong><small>LUCID DREAM</small></span>
       </a>
-      <span className="site-header-note">WAKING DREAM · EORZEA SALON</span>
+      <div className="site-header-center">
+        <span className="site-header-note">WAKING DREAM · EORZEA SALON</span>
+        <BgmControls />
+      </div>
       <button className={`site-menu-toggle${open?" is-open":""}`} onClick={()=>setOpen(value=>!value)} aria-expanded={open} aria-controls="site-navigation"><span/><span/><b>{open?"CLOSE":"MENU"}</b></button>
     </header>
     <AnimatePresence>

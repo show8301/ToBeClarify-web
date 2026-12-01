@@ -206,7 +206,7 @@ export function AdminBgmPage() {
                 <div className="adminBgmActions">
                   <AdminButton variant="ghost" disabled={busy || index === 0} aria-label={`上移 ${name}`} onClick={() => move(index, -1)}>上移</AdminButton>
                   <AdminButton variant="ghost" disabled={busy || index === draft.trackIds.length - 1} aria-label={`下移 ${name}`} onClick={() => move(index, 1)}>下移</AdminButton>
-                  <AdminButton variant="danger" disabled={busy} aria-label={`將 ${name} 移出播放清單`} onClick={() => updateOrder(draft.trackIds.filter(trackId => trackId !== id))}>移出清單</AdminButton>
+                  <AdminButton variant="danger" disabled={busy} aria-label={`將 ${name} 移出播放清單`} onClick={() => updateOrder(draft.trackIds.filter(trackId => trackId !== id))}>移除</AdminButton>
                 </div>
               </li>;
             })}

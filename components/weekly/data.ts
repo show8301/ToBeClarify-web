@@ -1,4 +1,5 @@
 import type { GalleryAlbum, GalleryAlbumSummary, HomeCarousel } from "@/features/site/types";
+import { photoSources } from "@/components/media/photoSources";
 import { isStatus, parseContent, record } from "./presentation";
 
 function stringValue(value: unknown, required = false): string {
@@ -34,8 +35,10 @@ export function parseAlbum(item: unknown): GalleryAlbum {
     eventContent: item.eventContent == null ? null : parseContent(item.eventContent),
     items: item.items.map((photo: unknown) => {
       if (!record(photo)) throw new Error("照片格式錯誤");
+      const imageUrl = stringValue(photo.imageUrl);
       return {
-        id: stringValue(photo.id, true), imageUrl: stringValue(photo.imageUrl),
+        id: stringValue(photo.id, true), imageUrl,
+        sources: photoSources(imageUrl, photo.sources),
         thumbnailUrl: stringValue(photo.thumbnailUrl), title: stringValue(photo.title),
         caption: stringValue(photo.caption), shotAt: stringValue(photo.shotAt),
       };

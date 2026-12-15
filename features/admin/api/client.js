@@ -2,6 +2,8 @@
 // That restriction does not prohibit these authorized API DELETE calls: the API
 // deployment identity and backend business rules determine whether deletion runs.
 // Removing an item from an unsent client-side cart is local state only and is safe.
+import { isArtwork } from "../media/adminImageProcessing.ts";
+
 const ADMIN_API_BASE_URL = "/api/admin";
 
 export class ApiError extends Error {
@@ -82,6 +84,7 @@ export const adminApi = {
   uploadMedia: (file, category, signal) => {
     const body = new FormData();
     body.append('file', file);
+    if (isArtwork(file)) body.append('artwork', 'true');
     if (category) body.append('category', category);
     return request('/media/upload', { method: 'POST', body, signal });
   },

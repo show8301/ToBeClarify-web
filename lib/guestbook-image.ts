@@ -1,6 +1,4 @@
-import imageCompression from "browser-image-compression";
-
-const SUPPORTED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+import { prepareImage } from "./image-preparation";
 
 export type CompressedGuestbookImage = {
   base64: string;
@@ -9,23 +7,12 @@ export type CompressedGuestbookImage = {
 };
 
 export async function compressGuestbookImage(file: File): Promise<CompressedGuestbookImage> {
-  if (!SUPPORTED_TYPES.has(file.type)) {
-    throw new Error("圖片僅支援 JPEG、PNG 或 WebP 格式。");
-  }
-  if (file.size > 15 * 1024 * 1024) {
-    throw new Error("原始圖片不可超過 15 MB，請先縮小後再上傳。");
-  }
-
-  const compressed = await imageCompression(file, {
-    maxSizeMB: 1.5,
-    maxWidthOrHeight: 1600,
-    initialQuality: 0.84,
-    fileType: "image/webp",
-    useWebWorker: true,
+  if (file.size > 15 * 1024 * 1024) throw new Error("原始圖片不可超過 15 MiB，請先縮小後再上傳。");
+  // In-budget images can go directly to the guestbook's mandatory server-side sanitization.
+  const { file: compressed } = await prepareImage(file, {
+    width: 1600, height: 1600, maxBytes: 2 * 1024 * 1024,
+    maxInputEdge: 6000, maxInputPixels: 12_000_000,
   });
-  if (compressed.size > 2 * 1024 * 1024) {
-    throw new Error("壓縮後圖片仍超過 2 MB，請改選較小的圖片。");
-  }
 
   const base64 = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
@@ -41,5 +28,5 @@ export async function compressGuestbookImage(file: File): Promise<CompressedGues
     reader.readAsDataURL(compressed);
   });
 
-  return { base64, previewUrl: `data:image/webp;base64,${base64}`, size: compressed.size };
+  return { base64, previewUrl: `data:${compressed.type};base64,${base64}`, size: compressed.size };
 }

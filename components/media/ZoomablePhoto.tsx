@@ -1,8 +1,11 @@
 "use client";
 
-import { Maximize2, Minus, Plus, RotateCcw } from "lucide-react";
+import { Maximize2, Minus, Plus, RotateCcw, Scan } from "lucide-react";
 import { AnimatePresence, animate as animateValue, motion, useMotionValue, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
+
+import type { PhotoSource } from "./photoSources";
+import { usePhotoSource } from "./usePhotoSource";
 
 const ZOOM_STEPS = [1, 1.6, 2.4, 3.2] as const;
 const MIN_SCALE=ZOOM_STEPS[0];
@@ -11,6 +14,7 @@ const MAX_SCALE=ZOOM_STEPS[ZOOM_STEPS.length-1];
 type ZoomablePhotoProps = {
   src:string;
   alt:string;
+  sources?: PhotoSource[];
   placeholderSrc?:string;
   onSwipe?:(direction:-1|1)=>void;
 };
@@ -20,11 +24,21 @@ type PinchGesture = {startDistance:number;startScale:number;contentX:number;cont
 const clamp=(value:number,min:number,max:number)=>Math.max(min,Math.min(max,value));
 const distance=(a:ZoomFocus,b:ZoomFocus)=>Math.hypot(a.x-b.x,a.y-b.y);
 
-export default function ZoomablePhoto({src,alt,placeholderSrc,onSwipe}:ZoomablePhotoProps){
+export default function ZoomablePhoto({src,alt,sources,placeholderSrc,onSwipe}:ZoomablePhotoProps){
   const [scale,setScale]=useState<number>(MIN_SCALE);
   const [loaded,setLoaded]=useState(false);
   const [pinching,setPinching]=useState(false);
   const [viewportSize,setViewportSize]=useState({width:0,height:0});
+  const zoomed=scale>MIN_SCALE+.01;
+  const photo = usePhotoSource(src, sources, viewportSize, scale);
+  const nativeScale = photo.nativeScale ?? 0;
+  const maxScale = Math.max(MAX_SCALE, Math.min(nativeScale, 12));
+  const atNative = nativeScale > 0 && Math.abs(nativeScale - scale) < .01;
+  const hint = photo.degraded ? "高畫質版載入失敗，已保留可用圖片"
+    : pinching ? "雙指縮放中"
+    : nativeScale && scale > nativeScale + .01 ? "已超過原圖解析度"
+    : atNative ? "原像素顯示"
+    : zoomed ? "拖曳移動 · 雙指開闔" : "雙指開闔 · 雙擊或滾輪放大";
   const viewportRef=useRef<HTMLDivElement|null>(null);
   const swipeStart=useRef<{x:number;y:number;pointerId:number}|null>(null);
   const activeTouches=useRef(new Map<number,ZoomFocus>());
@@ -33,7 +47,6 @@ export default function ZoomablePhoto({src,alt,placeholderSrc,onSwipe}:ZoomableP
   const y=useMotionValue(0);
   const scaleValue=useMotionValue<number>(MIN_SCALE);
   const reduceMotion=useReducedMotion();
-  const zoomed=scale>MIN_SCALE+.01;
   const dragBounds={
     left:-viewportSize.width*(scale-1)/2,
     right:viewportSize.width*(scale-1)/2,
@@ -49,7 +62,7 @@ export default function ZoomablePhoto({src,alt,placeholderSrc,onSwipe}:ZoomableP
   },[reduceMotion,x,y]);
   const resetPosition=useCallback(()=>movePosition(0,0),[movePosition]);
   const setZoom=useCallback((requestedScale:number,focus?:ZoomFocus,animate=true)=>{
-    const nextScale=clamp(requestedScale,MIN_SCALE,MAX_SCALE);
+    const nextScale=clamp(requestedScale,MIN_SCALE,maxScale);
     const currentScale=scaleValue.get();
     const maxX=viewportSize.width*(nextScale-1)/2;
     const maxY=viewportSize.height*(nextScale-1)/2;
@@ -68,15 +81,15 @@ export default function ZoomablePhoto({src,alt,placeholderSrc,onSwipe}:ZoomableP
     if(nextScale===MIN_SCALE)resetPosition();else if(animate)movePosition(nextX,nextY);else{x.stop();y.stop();x.set(nextX);y.set(nextY)}
     if(reduceMotion||!animate)scaleValue.set(nextScale);
     else animateValue(scaleValue,nextScale,{type:"spring",stiffness:260,damping:28,mass:.8});
-  },[movePosition,reduceMotion,resetPosition,scaleValue,viewportSize.height,viewportSize.width,x,y]);
+  },[maxScale,movePosition,reduceMotion,resetPosition,scaleValue,viewportSize.height,viewportSize.width,x,y]);
 
   const stepZoom=useCallback((direction:-1|1,focus?:ZoomFocus)=>{
     const current=scaleValue.get();
     const next=direction>0
-      ? ZOOM_STEPS.find(step=>step>current+.05)??MAX_SCALE
+      ? ZOOM_STEPS.find(step=>step>current+.05)??maxScale
       : [...ZOOM_STEPS].reverse().find(step=>step<current-.05)??MIN_SCALE;
     setZoom(next,focus);
-  },[scaleValue,setZoom]);
+  },[maxScale,scaleValue,setZoom]);
 
   const focusFromPointer=useCallback((clientX:number,clientY:number):ZoomFocus=>{
     const rect=viewportRef.current?.getBoundingClientRect();
@@ -130,7 +143,7 @@ export default function ZoomablePhoto({src,alt,placeholderSrc,onSwipe}:ZoomableP
     if(!gesture||activeTouches.current.size<2)return;
     const [a,b]=[...activeTouches.current.values()];
     const midpoint=focusFromPointer((a.x+b.x)/2,(a.y+b.y)/2);
-    const nextScale=clamp(gesture.startScale*distance(a,b)/gesture.startDistance,MIN_SCALE,MAX_SCALE);
+    const nextScale=clamp(gesture.startScale*distance(a,b)/gesture.startDistance,MIN_SCALE,maxScale);
     const maxX=viewportSize.width*(nextScale-1)/2;
     const maxY=viewportSize.height*(nextScale-1)/2;
     const nextX=clamp(midpoint.x-gesture.contentX*nextScale,-maxX,maxX);
@@ -175,14 +188,21 @@ export default function ZoomablePhoto({src,alt,placeholderSrc,onSwipe}:ZoomableP
         onDoubleClick={(event)=>setZoom(zoomed?MIN_SCALE:2.4,focusFromPointer(event.clientX,event.clientY))}
       >
         {placeholderSrc&&placeholderSrc!==src&&<img className={`zoom-photo-placeholder${loaded?" is-hidden":""}`} src={placeholderSrc} alt="" aria-hidden="true"/>}
-        <img className={loaded?"is-loaded":""} src={src} alt={alt} draggable={false} onLoad={()=>setLoaded(true)}/>
+        <img className={loaded?"is-loaded":""} src={photo.url} alt={alt} draggable={false} decoding="async" onLoad={()=>setLoaded(true)} onError={photo.onError}/>
       </motion.div>
     </AnimatePresence>
-    <div className="zoom-photo-hint" aria-live="polite"><Maximize2 aria-hidden="true"/><span>{pinching?"雙指縮放中":zoomed?"拖曳移動 · 雙指開闔":"雙指開闔 · 雙擊或滾輪放大"}</span></div>
+    <div className="zoom-photo-hint" aria-live="polite"><Maximize2 aria-hidden="true"/><span>{hint}</span></div>
     <div className="zoom-photo-controls" role="group" aria-label="照片縮放控制" onPointerDown={event=>event.stopPropagation()}>
       <button onClick={()=>stepZoom(-1)} disabled={!zoomed} aria-label="縮小照片"><Minus aria-hidden="true"/></button>
-      <output aria-label={`目前縮放 ${Math.round(scale*100)}%`}>{Math.round(scale*100)}%</output>
-      <button onClick={()=>stepZoom(1)} disabled={scale>=MAX_SCALE-.01} aria-label="放大照片"><Plus aria-hidden="true"/></button>
+      <output aria-label={zoomed ? `目前縮放 ${Math.round(scale*100)}%` : "符合視窗"}>
+        {zoomed ? `${Math.round(scale*100)}%` : "符合視窗"}
+      </output>
+      <button onClick={()=>stepZoom(1)} disabled={scale>=maxScale-.01} aria-label="放大照片"><Plus aria-hidden="true"/></button>
+      {nativeScale > 1 && nativeScale <= maxScale && (
+        <button onClick={() => setZoom(nativeScale)} disabled={atNative} aria-label="原像素顯示" title="原像素顯示">
+          <Scan aria-hidden="true"/>
+        </button>
+      )}
       <button className="zoom-photo-reset" onClick={()=>setZoom(MIN_SCALE)} disabled={!zoomed} aria-label="還原照片大小"><RotateCcw aria-hidden="true"/></button>
     </div>
   </div>;

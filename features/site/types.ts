@@ -1,3 +1,4 @@
+import type { PhotoSource } from "@/components/media/photoSources";
 import type { EventContent, EventStatus } from "@/components/weekly/types";
 
 export type NavigationItem = {
@@ -94,6 +95,7 @@ export type GalleryAlbumSummary = {
   eventStatus?:EventStatus | null;
 };
 export type GalleryPhoto = {
+  sources?: PhotoSource[];
   id:string; imageUrl:string; thumbnailUrl:string; title:string; caption:string|null; shotAt:string;
 };
 export type GalleryAlbum = GalleryAlbumSummary & { details:string[]; items:GalleryPhoto[]; eventContent?: EventContent | null };

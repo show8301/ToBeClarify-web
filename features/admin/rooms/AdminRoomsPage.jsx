@@ -110,7 +110,7 @@ export function AdminRoomsPage() {
     try {
       const uploaded = [];
       for (const file of files.slice(0, 20 - form.photos.length)) {
-        const processed = await processImage({ file, output: { maxWidth: 1800, maxHeight: 1200, quality: 0.82 } });
+        const processed = await processImage({ file });
         const result = await adminApi.uploadMedia(processed, 'room');
         uploaded.push({ id: result.id, mediaId: result.id, imageUrl: result.url || result.imageUrl || '', sortOrder: form.photos.length + uploaded.length });
       }

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { AdminButton } from '@/features/admin/shared/AdminShared.jsx';
 import { ImageProcessingCanceledError } from './AdminImageProcessingProvider.jsx';
 import { useAdminImageProcessing } from './AdminImageProcessingContext.js';
-import { formatImageFileSize } from './adminImageProcessing.js';
+import { imageStatus } from './adminImageProcessing';
 
 const AVATAR_WIDTH = 1200;
 const AVATAR_HEIGHT = 1500;
@@ -11,15 +11,10 @@ const AVATAR_CROP_CONFIG = Object.freeze({
   height: AVATAR_HEIGHT,
   aspect: 4 / 5,
   title: '調整頭像',
-  description: `拖曳圖片決定裁切位置，使用縮放滑桿調整大小；輸出固定為 ${AVATAR_WIDTH} × ${AVATAR_HEIGHT}px WebP。`,
+  description: `拖曳圖片決定裁切位置，使用縮放滑桿調整大小，輸出上限為 ${AVATAR_WIDTH} × ${AVATAR_HEIGHT}px WebP。`,
   hint: '裁切框比例為 4:5，適用於公開店員卡片及詳細資料頁。',
 });
-const AVATAR_OUTPUT = Object.freeze({
-  fileType: 'image/webp',
-  quality: 0.9,
-  maxSizeMB: 1.2,
-  maxWidthOrHeight: AVATAR_HEIGHT,
-});
+const AVATAR_OUTPUT = Object.freeze({ artwork: false });
 const SIGNATURE_WIDTH = 1200;
 const SIGNATURE_HEIGHT = 800;
 const SIGNATURE_CROP_CONFIG = Object.freeze({
@@ -27,15 +22,10 @@ const SIGNATURE_CROP_CONFIG = Object.freeze({
   height: SIGNATURE_HEIGHT,
   aspect: 3 / 2,
   title: '調整簽名圖',
-  description: `拖曳圖片決定裁切位置，使用縮放滑桿調整大小；輸出固定為 ${SIGNATURE_WIDTH} × ${SIGNATURE_HEIGHT}px WebP。`,
-  hint: '裁切框比例為 3:2；WebP 會保留原圖透明區域，請使用帶透明背景的 PNG 或 WebP。',
+  description: `拖曳圖片決定裁切位置，使用縮放滑桿調整大小，無損輸出上限為 ${SIGNATURE_WIDTH} × ${SIGNATURE_HEIGHT}px WebP。`,
+  hint: '裁切框比例為 3:2。WebP 會保留原圖透明區域，請使用帶透明背景的 PNG 或 WebP。',
 });
-const SIGNATURE_OUTPUT = Object.freeze({
-  fileType: 'image/webp',
-  quality: 0.9,
-  maxSizeMB: 1.2,
-  maxWidthOrHeight: SIGNATURE_WIDTH,
-});
+const SIGNATURE_OUTPUT = Object.freeze({ artwork: true });
 
 function originalImageUrl(value) {
   if (!value) return '';
@@ -74,13 +64,11 @@ export function AdminAvatarPicker({ label = '頭像', value, pendingFile, onChan
   const runProcess = async (request, mode) => {
     setProcessing(mode);
     setError('');
-    setStatus(mode === 'loading' ? '正在準備原始圖片…' : cropOnUpload ? '請在裁切框調整圖片…' : '正在轉換並壓縮圖片…');
+    setStatus(mode === 'loading' ? '正在準備原始圖片…' : cropOnUpload ? '請在裁切框調整圖片…' : '正在準備圖片…');
     try {
       const processed = await processImage(request);
       onChange(processed);
-      setStatus(request.crop
-        ? `已裁切為 ${cropConfig.width} × ${cropConfig.height}px WebP，檔案大小 ${formatImageFileSize(processed.size)}。`
-        : `已轉為 WebP，檔案大小 ${formatImageFileSize(processed.size)}。`);
+      setStatus(imageStatus(processed));
     } catch (processError) {
       if (processError instanceof ImageProcessingCanceledError) setStatus('');
       else {
@@ -116,7 +104,7 @@ export function AdminAvatarPicker({ label = '頭像', value, pendingFile, onChan
       </div>
       {!disabled ? <div className="adminImagePickerActions adminAvatarActions">
         <label className={`adminButton adminButton-secondary${processing ? ' isDisabled' : ''}`}>
-          {processing === 'compressing' ? '壓縮中…' : '上傳圖片'}
+          {processing === 'compressing' ? '處理中…' : '上傳圖片'}
           <input type="file" disabled={Boolean(processing)} accept="image/jpeg,image/png,image/webp" onChange={(event) => { handleUpload(event.target.files?.[0] || null); event.target.value = ''; }} />
         </label>
         <AdminButton variant="ghost" onClick={adjustImage} disabled={!preview || Boolean(processing)}>{processing === 'loading' ? '讀取中…' : '調整圖片'}</AdminButton>

@@ -261,11 +261,16 @@
 }
 
 :root[data-admin-theme="dark"] .adminRosterCardBody > em,
+:root[data-admin-theme="dark"] .adminRosterCardBody .staffCardByline > em,
 :root[data-admin-theme="dark"] .adminRosterCardBody > p,
 :root[data-admin-theme="dark"] .adminPreviewDossierScroll section > p,
 :root[data-admin-theme="dark"] .adminPreviewProfileSwitcher small,
 :root[data-admin-theme="dark"] .adminRosterDuty small {
   color: var(--color-fg-soft);
+}
+
+:root[data-admin-theme="dark"] .adminRosterCardBody .staffProfileLink {
+  color: var(--color-accent);
 }
 
 .adminIssuedPanel {

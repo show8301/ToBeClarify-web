@@ -5,6 +5,7 @@ import { ArrowUpRight, RotateCcw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { StaffSummary } from "@/features/staff/types";
+import { StaffCardByline } from "@/components/staff/StaffProfileName";
 import { useStaffDutyStatus } from "../useStaffDutyStatus";
 import { matchStaffSearch } from "../search";
 import StaffSearchControls from "./StaffSearchControls";
@@ -164,6 +165,7 @@ export default function StaffArchive({ initialStaff, embedded=false }:{ initialS
             const services = [...(person.commonServices ?? []), ...(person.specialServices ?? [])];
             const duty = getDutyStatus(person.id);
             const canBeNominated = duty.isNominatable;
+            const profileLink = duty.profileLink ?? person;
             const fileNumber = String(index + 1).padStart(2,"0");
             const showTextName = textNameIds.has(person.id);
             return (
@@ -201,7 +203,12 @@ export default function StaffArchive({ initialStaff, embedded=false }:{ initialS
                           </button>
                         </span>
                       : <strong>{person.displayName}</strong>}
-                    {person.nickname && <em>✦ 暱稱｜{person.nickname} ✦</em>}
+                    <StaffCardByline
+                      name={person.displayName}
+                      nickname={person.nickname}
+                      url={profileLink.profileLinkUrl}
+                      text={profileLink.profileLinkText}
+                    />
                   </span>
                   <span className="dreamer-card-bio">{person.shortBio || "這位夢境成員正在準備自己的介紹。"}</span>
                   {match && <span className="staff-search-match"><small>{match.label}</small><span>{match.excerpt}</span></span>}

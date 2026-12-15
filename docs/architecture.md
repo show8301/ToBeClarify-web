@@ -29,6 +29,10 @@ Feature code may import its own modules, neutral `components/` and `lib/` code, 
 
 Only cross-feature presentation and interaction primitives belong here. Domain-specific components stay with their feature even if they are large.
 
+The public staff roster and profile share [StaffCardByline and StaffProfileName](../components/staff/StaffProfileName.tsx) with their admin previews. Both the list and detail responses supply optional `profileLinkUrl` and `profileLinkText`. Cards show the label beside the nickname and fall back to the hostname. Profiles fall back to the full URL. Only HTTP and HTTPS links are accepted.
+
+Older snapshots omit both fields. The existing `/api/staff/status` refresh carries both link fields from the live roster, including explicit nulls when a link is cleared. On refresh failure the displayed profile provides the fallback. The editor allows previews but blocks saving a link when the API lacks these fields. Shared presentation and URL validation use TypeScript. The existing JSX editor retains its separate photo, gallery, and service workflows to keep their migration out of scope.
+
 ### `lib/server/`
 
 This directory is server-only by project convention; do not import it, or feature `server/` modules, into client dependencies. `upstream-config.ts` is the single application source for public, admin, ordering, and media API origins. Browser business requests must call same-origin `/api/...` routes. Public media URLs supplied as data may be rendered as assets. The current lint configuration does not fully enforce these import boundaries; the audit records the remaining tooling and snapshot-script differences.

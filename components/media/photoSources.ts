@@ -5,10 +5,12 @@ type GalleryPicture = { imageUrl: string; thumbnailUrl?: string | null; sources?
 export function photoSources(src: string, candidates: unknown): PhotoSource[] {
   if (!Array.isArray(candidates)) return [];
   const valid: PhotoSource[] = [];
-  for (const entry of candidates) {
-    if (!entry || typeof entry !== "object") continue;
+  const entries: unknown[] = candidates;
+  for (const entry of entries) {
+    if (!entry || typeof entry !== "object" || !("url" in entry) || !("width" in entry) || !("height" in entry)) continue;
     const { url, width, height } = entry;
-    if (typeof url !== "string" || !Number.isInteger(width) || !Number.isInteger(height)
+    if (typeof url !== "string" || typeof width !== "number" || typeof height !== "number"
+      || !Number.isInteger(width) || !Number.isInteger(height)
       || width < 1 || height < 1 || Math.max(width, height) > 4096) continue;
     try {
       const base = new URL(src, "https://local.invalid");

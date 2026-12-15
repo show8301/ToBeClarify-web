@@ -2,11 +2,15 @@
 
 import { AnimatePresence, motion, useDragControls, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { GalleryAlbum } from "@/features/site/types";
+import { useGallery } from "../useGallery";
+import { ReportStory } from "@/components/weekly/ReportStory";
+import { phases, eventPeriod } from "@/components/weekly/presentation";
+import type { GalleryAlbum, GalleryAlbumSummary } from "@/features/site/types";
 import ZoomablePhoto from "@/components/media/ZoomablePhoto";
 
 type GalleryPhoto = GalleryAlbum["items"][number];
 const PHOTO_BATCH_SIZE = 4;
+const emptyPhotos: GalleryPhoto[] = [];
 
 function GalleryImage({src,alt,loading="lazy"}:{src:string;alt:string;loading?:"eager"|"lazy"}){
   const [imageState,setImageState]=useState<{src:string;status:"loading"|"loaded"|"error"}>({src,status:"loading"});
@@ -45,60 +49,70 @@ function GalleryCollage({photos,onSelect}:{photos:GalleryPhoto[];onSelect:(index
   </>;
 }
 
-export default function GalleryArchive({albums,initialAlbumId=null}:{albums:GalleryAlbum[];initialAlbumId?:string|null}){
-  const [selected,setSelected]=useState<GalleryAlbum|null>(()=>albums.find((album)=>album.id===initialAlbumId)??null);
+type ArchiveProps = { albums: GalleryAlbumSummary[] | null; initialAlbum?: GalleryAlbum | null; initialId?: string };
+
+export default function GalleryArchive({ albums: initial, initialAlbum = null, initialId }: ArchiveProps) {
+  const { albums, unavailable, selected, requested, select, error } = useGallery(initial, initialAlbum, initialId);
   const [photoIndex,setPhotoIndex]=useState<number|null>(null);
   const reduceMotion=useReducedMotion();
   const dragControls=useDragControls();
   const sheetRef=useRef<HTMLDivElement|null>(null);
+  const activeId = selected?.id;
+  useEffect(() => {
+    const dialog = sheetRef.current;
+    if (!dialog || !activeId) return;
+    const trigger = document.activeElement;
+    dialog.querySelector<HTMLButtonElement>("header button")?.focus({ preventScroll: true });
+    return () => {
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
+    };
+  }, [activeId]);
   const dragStartY=useRef<number|null>(null);
   const sheetTouchStartY=useRef<number|null>(null);
   const openedFromGallery=useRef(false);
-  const photos=selected?.items??[];
+  const photos=selected?.items ?? emptyPhotos;
   const syncAlbumFromPath=useCallback(()=>{
     const match=window.location.pathname.match(/^\/gallery\/([^/]+)\/?$/);
-    const album=match?albums.find((item)=>item.id===decodeURIComponent(match[1])):null;
     setPhotoIndex(null);
-    setSelected(album??null);
-  },[albums]);
-  const openAlbum=useCallback((album:GalleryAlbum)=>{
-    openedFromGallery.current=true;
-    window.history.pushState({galleryModal:true},"",`/gallery/${album.id}`);
-    setSelected(album);
-  },[]);
+    select(match && /^[a-zA-Z0-9_-]{1,40}$/.test(match[1]) ? match[1] : null);
+  }, [select]);
+  const openAlbum = useCallback((album: GalleryAlbumSummary) => {
+    openedFromGallery.current = true;
+    window.history.pushState({galleryModal:true}, "", `/gallery/${encodeURIComponent(album.id)}`);
+    select(album.id);
+  }, [select]);
   const closeAlbum=useCallback(()=>{
-    if(photoIndex!==null){setPhotoIndex(null);return}
+    if (photoIndex !== null) {
+      setPhotoIndex(null);
+      if (photos[photoIndex]) return;
+    }
     if(window.location.pathname.startsWith("/gallery/")&&openedFromGallery.current){
       openedFromGallery.current=false;
       window.history.back();
       return;
     }
     window.history.replaceState({},"","/gallery");
-    setSelected(null);
-  },[photoIndex]);
+    select(null);
+  },[photoIndex, select, photos]);
   const close=useCallback(()=>closeAlbum(),[closeAlbum]);
   const step=useCallback((amount:number)=>setPhotoIndex(index=>index===null||!photos.length?null:(index+amount+photos.length)%photos.length),[photos.length]);
 
-  useEffect(()=>{
-    setPhotoIndex(null);
-    setSelected(initialAlbumId?albums.find((album)=>album.id===initialAlbumId)??null:null);
-  },[albums,initialAlbumId]);
-  useEffect(()=>{
-    const requested=new URLSearchParams(window.location.search).get("album");
-    if(requested){
-      const album=albums.find(item=>item.id===requested);
-      if(album){window.history.replaceState({},"",`/gallery/${album.id}`);setSelected(album)}
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("album");
+    if (id && /^[a-zA-Z0-9_-]{1,40}$/.test(id)) {
+      window.history.replaceState({}, "", `/gallery/${encodeURIComponent(id)}`);
+      select(id);
     }
-    window.addEventListener("popstate",syncAlbumFromPath);
-    return()=>window.removeEventListener("popstate",syncAlbumFromPath);
-  },[albums,syncAlbumFromPath]);
+    window.addEventListener("popstate", syncAlbumFromPath);
+    return () => window.removeEventListener("popstate", syncAlbumFromPath);
+  }, [select, syncAlbumFromPath]);
   useEffect(()=>{
-    if(!selected)return;
+    if(!requested)return;
     document.body.classList.add("modal-open");
     const onKey=(event:KeyboardEvent)=>{if(event.key==="Escape")close();if(photoIndex!==null&&event.key==="ArrowRight")step(1);if(photoIndex!==null&&event.key==="ArrowLeft")step(-1)};
     window.addEventListener("keydown",onKey);
     return()=>{document.body.classList.remove("modal-open");window.removeEventListener("keydown",onKey)};
-  },[close,photoIndex,selected,step]);
+  },[close,photoIndex,requested,step]);
 
   return <div className="weekly-page">
     <section className="weekly-hero">
@@ -108,19 +122,41 @@ export default function GalleryArchive({albums,initialAlbumId=null}:{albums:Gall
       <p>以活動照片與短述保存清醒夢的每一個夜晚。翻開一期週報，重返當時的燭光、座席與相遇。</p>
     </section>
 
+    {unavailable && <p role="alert">週報暫時無法載入。<button onClick={() => select(requested)}>重試</button></p>}
+    {!unavailable && !albums.length && <p>目前還沒有公開的週報。</p>}
+    {requested && !selected && (
+      <div className="weekly-modal" role="dialog" aria-modal="true" aria-label="讀取活動">
+        <div className="report-loading">
+          <p role="status">{error || "正在翻開週報…"}</p>
+          {error && <button onClick={() => select(requested)}>重試</button>}
+          <button onClick={closeAlbum}>返回週報</button>
+        </div>
+      </div>
+    )}
     <section className="weekly-grid" aria-label="活動相簿">
       {albums.map((album,index)=><motion.a href={`/gallery/${album.id}`} key={album.id} className={`weekly-card weekly-card-${index%4}`} onClick={(event)=>{if(!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey){event.preventDefault();openAlbum(album)}}} initial={reduceMotion?false:{opacity:0,y:35}} whileInView={{opacity:1,y:0}} viewport={{once:true,amount:.15}} transition={{duration:.5,delay:Math.min(index*.08,.24),ease:[.22,1,.36,1]}}>
-        <span className="weekly-card-photo"><GalleryImage src={album.coverImageUrl} alt={album.albumTitle}/><i>OPEN REPORT ↗</i></span>
-        <span className="weekly-card-copy"><small>ISSUE / {String(index+1).padStart(2,"0")}</small><em>{album.periodText}</em><strong>{album.albumTitle}</strong><p>{album.albumDescription}</p><b>{String(album.items.length).padStart(2,"0")} PHOTOS</b></span>
+        <span className="weekly-card-photo">{album.coverImageUrl && <GalleryImage src={album.coverImageUrl} alt={album.albumTitle}/>}<i>OPEN REPORT ↗</i></span>
+        <span className="weekly-card-copy">
+          <small>ISSUE / {String(index+1).padStart(2,"0")} {album.eventStatus && " · " + phases[album.eventStatus.phase]}</small>
+          <em>{eventPeriod(album.periodText)}</em>
+          <strong>{album.albumTitle}</strong>
+          <p>{album.albumDescription}</p>
+          {!!album.photoCount && <b>{String(album.photoCount).padStart(2,"0")} PHOTOS</b>}
+        </span>
       </motion.a>)}
     </section>
 
     <AnimatePresence>{selected&&<motion.div className="weekly-modal" role="dialog" aria-modal="true" aria-label={`${selected.albumTitle} 活動相簿`} initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} transition={{duration:.22}} onPointerDown={(event)=>{if(event.target===event.currentTarget)closeAlbum()}}>
       <motion.div ref={sheetRef} className="weekly-modal-sheet" drag="y" dragListener={false} dragControls={dragControls} dragConstraints={{top:0,bottom:0}} dragElastic={{top:0,bottom:.72}} onDragEnd={(_,info)=>{if(info.offset.y>95||info.velocity.y>650)closeAlbum()}} onTouchStart={(event)=>{sheetTouchStartY.current=(sheetRef.current?.scrollTop??0)<=0?event.touches[0]?.clientY??null:null}} onTouchEnd={(event)=>{const endY=event.changedTouches[0]?.clientY;const distance=sheetTouchStartY.current===null||endY===undefined?0:endY-sheetTouchStartY.current;sheetTouchStartY.current=null;if(distance>110)closeAlbum()}} onTouchCancel={()=>{sheetTouchStartY.current=null}} initial={false}>
         <button className="weekly-sheet-grabber" aria-label="向下拖曳關閉相簿" onPointerDown={(event)=>{if((sheetRef.current?.scrollTop??0)<=0){dragStartY.current=event.clientY;dragControls.start(event);event.currentTarget.setPointerCapture(event.pointerId)}}} onPointerUp={(event)=>{const distance=dragStartY.current===null?0:event.clientY-dragStartY.current;dragStartY.current=null;if(distance>85)closeAlbum()}} onPointerCancel={()=>{dragStartY.current=null}}><i/></button>
-        <header><div><span>EORZEA WEEKLY · PHOTO REPORT</span><b>{selected.periodText}</b></div><button onClick={closeAlbum} aria-label="關閉相簿"><i>×</i></button></header>
-        <div className="weekly-modal-intro"><span>THE STORY</span><h2>{selected.albumTitle}</h2><div className="weekly-modal-story"><p>{selected.albumDescription}</p>{selected.details.map((detail,index)=><p key={index}>{detail}</p>)}<b>{String(photos.length).padStart(2,"0")} VISUAL RECORDS</b></div></div>
-        <GalleryCollage key={selected.id} photos={photos} onSelect={setPhotoIndex}/>
+        <header><div><span>EORZEA WEEKLY · PHOTO REPORT</span></div><button onClick={closeAlbum} aria-label="關閉相簿"><i>×</i></button></header>
+        <ReportStory title={selected.albumTitle} summary={selected.albumDescription}
+          period={selected.periodText} end={selected.endsAt} details={selected.details}
+          content={selected.eventContent} phase={selected.eventStatus?.phase}
+          photos={photos.length} cover={selected.coverImageUrl} />
+        {photos.length > 0 && <div id="weekly-photos">
+          <GalleryCollage key={selected.id} photos={photos} onSelect={setPhotoIndex}/>
+        </div>}
       </motion.div>
     </motion.div>}</AnimatePresence>
 

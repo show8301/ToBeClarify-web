@@ -1,0 +1,63 @@
+.adminTheme .event-dialog {
+  width: min(100%, 1000px);
+}
+
+.event-fields {
+  min-width: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.event-editor, .event-builder, .event-block, .event-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+}
+
+.event-tools {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.event-tools strong { flex: 1 1 110px; }
+.event-tabs { padding-bottom: 14px; border-bottom: 1px solid var(--color-border); }
+.event-block { flex: 1; width: 100%; gap: 12px; }
+.event-editor .adminDragCardContent { flex: 1; min-width: 0; cursor: default; }
+.event-editor .adminDragCard { align-items: flex-start; }
+.event-editor .adminDragHandle { align-self: flex-start; }
+
+.event-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  border-top: 1px solid var(--color-border);
+  padding-top: 12px;
+}
+
+.event-line .adminField { flex: 1 1 120px; min-width: 0; }
+.event-line .adminField:has(textarea) { flex: 3 1 210px; }
+.event-tools img { width: 80px; height: 56px; border-radius: 9px; object-fit: cover; }
+.event-original { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--color-fg-soft); }
+.event-preview-frame {
+  background: linear-gradient(135deg, #f4effa, #deeaf5);
+  border-radius: 20px;
+  padding: 16px;
+  width: 100%;
+  margin-inline: auto;
+}
+.event-preview-frame[data-mobile="true"] { max-width: 390px; }
+.event-thumbs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: 8px; }
+.event-thumbs img { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 8px; }
+
+@media (max-width: 650px) {
+  .event-dialog .adminDialogFooter { flex-wrap: wrap; }
+  .event-dialog .adminFormGrid { grid-template-columns: minmax(0, 1fr); }
+  .event-dialog .adminField.span-2 { grid-column: auto; }
+  .event-tabs .adminButton { flex: 1 1 40%; }
+  .event-line .adminField { flex-basis: 100%; }
+}

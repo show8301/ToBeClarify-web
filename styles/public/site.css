@@ -10,5 +10,6 @@
 @import "./layers/80-menu-cards.css";
 @import "./layers/90-business-calendar.css";
 @import "./bgm.css";
+@import "./weekly-story.css";
 @import "../shared/select.css";
 @import "../shared/icon-actions.css";

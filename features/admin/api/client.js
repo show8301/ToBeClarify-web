@@ -143,6 +143,9 @@ export const adminApi = {
     method: 'PUT', body: JSON.stringify({ items }), signal,
   }),
   deleteStaffMember: (id, signal) => request(`/staff-members/${encodeURIComponent(id)}`, { method: 'DELETE', signal }),
+  sortGalleryAlbums: (ids, signal) => request('/gallery-albums/order', {
+    method: 'PUT', body: JSON.stringify({ ids }), signal,
+  }),
   getGalleryAlbums: (signal) => request('/gallery-albums', { signal }),
   saveGalleryAlbum: (id, body, signal) => request(id ? `/gallery-albums/${encodeURIComponent(id)}` : '/gallery-albums', {
     method: id ? 'PUT' : 'POST', body: JSON.stringify(body), signal,

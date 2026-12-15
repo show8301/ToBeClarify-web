@@ -17,7 +17,7 @@ import { AdminForgotPasswordPage } from '@/features/admin/auth/AdminForgotPasswo
 import { AdminLoginPage } from '@/features/admin/auth/AdminLoginPage.jsx';
 import { AdminHomePage } from '@/features/admin/dashboard/AdminHomePage.jsx';
 import { AdminRoleOperationsPage } from '@/features/admin/operations/AdminRoleOperationsPage.tsx';
-import { AdminEventsPage } from '@/features/admin/events/AdminEventsPage.jsx';
+import { AdminEventsPage } from '@/features/admin/events/AdminEventsPage';
 import { AdminHomeSettingsPage } from '@/features/admin/home/AdminHomeSettingsPage.jsx';
 import { AdminLayout } from '@/features/admin/layout/AdminLayout.jsx';
 import { AdminOrderListPage } from '@/features/admin/media/AdminOrderListPage.jsx';

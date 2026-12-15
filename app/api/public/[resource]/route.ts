@@ -2,7 +2,7 @@ import { publicClientApiUrl } from "@/lib/server/upstream-config";
 
 export const dynamic = "force-dynamic";
 
-const allowedResources = new Set(["home", "menu", "bgm"]);
+const allowedResources = new Set(["home", "menu", "bgm", "gallery-albums"]);
 
 export async function GET(_request: Request, context: { params: Promise<{ resource: string }> }) {
   const { resource } = await context.params;
@@ -11,7 +11,12 @@ export async function GET(_request: Request, context: { params: Promise<{ resour
   }
 
   try {
-    const upstream = await fetch(publicClientApiUrl(`/${resource}`), {
+    const id = resource === "gallery-albums" ? new URL(_request.url).searchParams.get("id") : null;
+    if (id !== null && !/^[a-zA-Z0-9_-]{1,40}$/.test(id)) {
+      return Response.json({ success: false, message: "Invalid album." }, { status: 400 });
+    }
+    const path = id ? `/${resource}/${encodeURIComponent(id)}` : `/${resource}`;
+    const upstream = await fetch(publicClientApiUrl(path), {
       cache: "no-store",
       headers: { Accept: "application/json" },
       signal: AbortSignal.any([_request.signal, AbortSignal.timeout(3500)]),

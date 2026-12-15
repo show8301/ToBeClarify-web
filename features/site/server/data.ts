@@ -1,3 +1,5 @@
+import { parseAlbum, parseSummary, parseCarousels } from "@/components/weekly/data";
+import { cache } from "react";
 import snapshotJson from "../../../data/snapshots/site.json";
 import type { GalleryAlbum, GalleryAlbumSummary, HomeData, HomePageVisibility, MenuData, RankingItem, SiteSnapshot } from "../types";
 import { publicClientApiUrl } from "@/lib/server/upstream-config";
@@ -9,10 +11,8 @@ const snapshot=snapshotJson as unknown as SiteSnapshot;
 type CacheEntry<T>={value:T;expiresAt:number;refresh:Promise<void>|null};
 const homeCache:CacheEntry<HomeData>={value:snapshot.home,expiresAt:0,refresh:null};
 const menuCache:CacheEntry<MenuData>={value:snapshot.menu,expiresAt:0,refresh:null};
-const albumsCache:CacheEntry<GalleryAlbumSummary[]>={value:snapshot.albums,expiresAt:0,refresh:null};
 const staffRankingCache:CacheEntry<RankingItem[]>={value:snapshot.staffRanking,expiresAt:0,refresh:null};
 const monetaryRankingCache:CacheEntry<RankingItem[]>={value:snapshot.monetaryRanking,expiresAt:0,refresh:null};
-const albumCaches=new Map<string,CacheEntry<GalleryAlbum|null>>(Object.entries(snapshot.albumDetails).map(([id,value])=>[id,{value,expiresAt:0,refresh:null}]));
 
 class PublicApiError extends Error {
   constructor(public status:number,path:string){super(`${path} returned ${status}`)}
@@ -66,27 +66,36 @@ export function getSiteHome():HomeData{
   return readCache(homeCache,()=>request<Parameters<typeof normalizeHome>[0]>("/home").then(normalizeHome));
 }
 export function getMenuData():MenuData{return readCache(menuCache,()=>request<MenuData>("/menu"))}
-export function getGalleryAlbums():GalleryAlbumSummary[]{return readCache(albumsCache,()=>request<GalleryAlbumSummary[]>("/gallery-albums"))}
-export async function getGalleryAlbum(id:string):Promise<GalleryAlbum|null>{
-  let entry=albumCaches.get(id);
-  if(!entry){
-    entry={value:null,expiresAt:0,refresh:null};
-    albumCaches.set(id,entry);
+export async function getHomeCarousels(): Promise<HomeData["carousels"]> {
+  try {
+    return parseCarousels(await request<unknown>("/home-event-carousels"));
+  } catch {
+    return [];
   }
-  const cached=entry;
-  if(Date.now()>=cached.expiresAt&&!cached.refresh){
-    cached.refresh=request<GalleryAlbum>(`/gallery-albums/${encodeURIComponent(id)}`)
-      .then(value=>{cached.value=value;cached.expiresAt=Date.now()+CACHE_TTL})
-      .catch((error:unknown)=>{
-        // An unpublished/deleted album must not survive in the snapshot fallback.
-        if(error instanceof PublicApiError&&error.status===404)cached.value=null;
-        cached.expiresAt=Date.now()+30_000;
-      })
-      .finally(()=>{cached.refresh=null});
-  }
-  await cached.refresh;
-  return cached.value;
 }
+
+// The report list and detail are public only while published. Never restore
+// them from the site snapshot after an unpublish or an upstream outage.
+export async function getGalleryAlbums(): Promise<GalleryAlbumSummary[] | null> {
+  try {
+    const data = await request<unknown>("/gallery-albums");
+    if (!Array.isArray(data)) return null;
+    return data.map(parseSummary);
+  } catch {
+    return null;
+  }
+}
+
+export const getGalleryAlbum = cache(async (id: string): Promise<GalleryAlbum | null | undefined> => {
+  if (!/^[a-zA-Z0-9_-]{1,40}$/.test(id)) return null;
+  try {
+    return parseAlbum(await request<unknown>(`/gallery-albums/${encodeURIComponent(id)}`));
+  } catch (error) {
+    if (error instanceof PublicApiError && error.status === 404) return null;
+    return undefined;
+  }
+});
+
 export function getRankings(type:"staffRanking"|"monetaryRanking"):RankingItem[]{
   const entry=type==="staffRanking"?staffRankingCache:monetaryRankingCache;
   return readCache(entry,()=>request<RankingItem[]>(`/rankings?type=${type}`));

@@ -4,6 +4,8 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { parseCarousels } from "@/components/weekly/data";
+import { phases, eventPeriod } from "@/components/weekly/presentation";
 import type { HomeData, PricingRule } from "@/features/site/types";
 
 type HomeLandingProps = { home:HomeData; pricingRules?:PricingRule[] };
@@ -44,6 +46,7 @@ export default function HomeLanding({home,pricingRules:initialPricingRules=[]}:H
   const [pricingFresh,setPricingFresh]=useState(false);
   const [heroLoaded,setHeroLoaded]=useState(false);
   const [aboutLoaded,setAboutLoaded]=useState(false);
+  const [carousels, setCarousels] = useState(home.carousels);
   const [loadedEvents,setLoadedEvents]=useState<Record<string,boolean>>({});
   const adminTriggerClicks=useRef(0);
   const router=useRouter();
@@ -78,15 +81,29 @@ export default function HomeLanding({home,pricingRules:initialPricingRules=[]}:H
     let active=true;
     let controller:AbortController|undefined;
     let expiry:number|undefined;
+    let changeAt: number | undefined;
     async function refresh(){
       controller?.abort();
-      controller=new AbortController();
+      const currentRequest = new AbortController();
+      controller = currentRequest;
+      window.clearTimeout(changeAt);
       try{
         const response=await fetch("/api/public/home",{cache:"no-store",headers:{Accept:"application/json"},signal:controller.signal});
         if(!response.ok)throw new Error("Status unavailable");
         const payload:unknown=await response.json();
         if(!active)return;
         const data=typeof payload==="object"&&payload!==null&&"success" in payload&&payload.success===true&&"data" in payload?payload.data:null;
+        if (currentRequest.signal.aborted) return;
+        try {
+          const cards = parseCarousels(data && typeof data === "object" && "carousels" in data ? data.carousels : null);
+          setCarousels(cards);
+          const remaining = cards.flatMap(({ eventStatus: status }) => status?.nextChangeAt
+            ? [Date.parse(status.nextChangeAt) - Date.parse(status.serverTime)] : []);
+          const next = Math.min(...remaining);
+          if (next < 60_000) changeAt = window.setTimeout(refresh, Math.max(1000, next));
+        } catch {
+          setCarousels([]);
+        }
         const status=typeof data==="object"&&data!==null&&"businessStatus" in data?data.businessStatus:null;
         const state=typeof status==="object"&&status!==null&&"state" in status?status.state:null;
         if(state!=="open"&&state!=="closed")throw new Error("Invalid status");
@@ -94,14 +111,17 @@ export default function HomeLanding({home,pricingRules:initialPricingRules=[]}:H
         window.clearTimeout(expiry);
         expiry=window.setTimeout(()=>setBusinessStatus("unknown"),120_000);
       }catch(error){
-        if(active&&!(error instanceof Error&&error.name==="AbortError"))setBusinessStatus("unknown");
+        if (active && !(error instanceof Error && error.name === "AbortError")) {
+          setBusinessStatus("unknown");
+          setCarousels([]);
+        }
       }
     }
     void refresh();
     const interval=window.setInterval(()=>void refresh(),60_000);
     const onVisibility=()=>{if(document.visibilityState==="visible")void refresh();};
     document.addEventListener("visibilitychange",onVisibility);
-    return()=>{active=false;controller?.abort();window.clearInterval(interval);window.clearTimeout(expiry);document.removeEventListener("visibilitychange",onVisibility);};
+    return()=>{active=false;controller?.abort();window.clearTimeout(changeAt);window.clearInterval(interval);window.clearTimeout(expiry);document.removeEventListener("visibilitychange",onVisibility);};
   },[]);
 
   useEffect(()=>{
@@ -172,9 +192,22 @@ export default function HomeLanding({home,pricingRules:initialPricingRules=[]}:H
       <div>{pricingRules.map((item,index)=><motion.article key={item.id||`${item.title}-${index}`} initial={reduceMotion?false:{opacity:0,y:24}} whileInView={{opacity:1,y:0}} viewport={{once:true,amount:.25}} transition={{delay:index*.08}}><span>{String(index+1).padStart(2,"0")}</span><h3>{item.title}</h3><b>{item.priceText}</b><i>{index===0?"ENTRY":index===1?"COMPANY":"PRIVATE"}</i></motion.article>)}</div>
     </section>
 
-    {!!home.carousels.length&&<section className="home-events">
+    {livePageVisibility.gallery && !!carousels.length&&<section className="home-events">
       <header><div><span>EORZEA WEEKLY</span><h2>本期夢境</h2></div><Link href="/gallery">VIEW ALL REPORTS ↗</Link></header>
-      <div className="home-event-track">{home.carousels.map((event,index)=><Link href={`/gallery/${event.albumId}`} className={`home-event-card${loadedEvents[event.id]?" is-image-loaded":""}`} key={event.id}><img src={event.imageUrl} alt={event.title} loading="lazy" decoding="async" onLoad={()=>markEventLoaded(event.id)} onError={()=>markEventLoaded(event.id)}/><span>{event.eventTime}</span><div><small>REPORT / {String(index+1).padStart(2,"0")}</small><h3>{event.title}</h3><p>{event.summary}</p><b>{event.ctaLabel} ↗</b></div></Link>)}</div>
+      <div className="home-event-track">
+        {carousels.map((event, index) => (
+          <Link href={`/gallery/${encodeURIComponent(event.albumId)}`}
+            className={`home-event-card${loadedEvents[event.id] || !event.imageUrl ? " is-image-loaded" : ""}`} key={event.id}>
+            {event.imageUrl && <img src={event.imageUrl} alt={event.title} loading="lazy" decoding="async"
+              onLoad={() => markEventLoaded(event.id)} onError={() => markEventLoaded(event.id)} />}
+            {event.eventTime && <span>{eventPeriod(event.eventTime)}</span>}
+            <div>
+              <small>REPORT / {String(index+1).padStart(2, "0")} {event.eventStatus && " · " + phases[event.eventStatus.phase]}</small>
+              <h3>{event.title}</h3><p>{event.summary}</p><b>{event.ctaLabel} ↗</b>
+            </div>
+          </Link>
+        ))}
+      </div>
     </section>}
 
     <section className="home-rules">

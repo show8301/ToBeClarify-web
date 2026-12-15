@@ -4,7 +4,7 @@ import { useAdminAuth } from '@/features/admin/auth/AdminAuthContext';
 import { AdminButton } from '@/features/admin/shared/AdminShared.jsx';
 import { AdminToolbarRefreshSlot } from '@/features/admin/shared/AdminToolbar';
 import { AdminBackToTop } from '@/features/admin/shared/AdminBackToTop';
-import { BgmControls } from '@/components/bgm/BgmControls';
+import { AdminSidebarBgm } from '@/features/admin/bgm/AdminSidebarBgm';
 
 const allGroups = [
   { label: '營運', items: [
@@ -92,7 +92,7 @@ export function AdminLayout({ route, navigate, children }) {
             <span />
             <span />
           </button>
-          <div className="adminSidebarBgm"><BgmControls /></div>
+          <AdminSidebarBgm />
           <nav className={`adminNav ${isMenuOpen ? 'isOpen' : ''}`} aria-label="後台功能選單">
             {groups.map((group) => <section className="adminNavGroup" key={group.label}>
               <p className="adminNavLabel">{group.label}</p>

@@ -115,6 +115,7 @@ export function AdminBgmPage() {
           const track = await bgmAdminApi.rename(dialog.track.id, dialog.name.trim(), signal);
           if (signal.aborted) return;
           setTracks(current => current.map(item => item.id === track.id ? track : item));
+          void refresh();
           setMessage("已更新音樂名稱。");
           break;
         }
@@ -156,7 +157,7 @@ export function AdminBgmPage() {
         setLoadAttempt(current => current + 1);
       }}>重新載入</AdminButton>}
       {draft && saved && <div className="adminBgmWorkspace">
-        <AdminPanel title="網站 BGM" description="適用於公開網站、後台登入及管理頁面。">
+        <AdminPanel title="網站 BGM" description="此頁儲存的設定適用全站。側欄播放控制只影響自己的後台分頁。">
           <AdminToggle checked={draft.settings.isEnabled} onChange={(isEnabled: boolean) => updateSettings({ isEnabled })}
             label="啟用網站背景音樂" ariaLabel="啟用網站背景音樂" disabled={busy} />
           {draft.settings.isEnabled && draft.trackIds.length === 0 && <p role="status">加入至少一首曲目後即可儲存。</p>}

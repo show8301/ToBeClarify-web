@@ -27,26 +27,29 @@ test('staff avatar editor keeps separate upload, crop, and delete actions', asyn
   const processor = await readFile(new URL('../features/admin/media/AdminImageProcessingProvider.jsx', import.meta.url), 'utf8');
   const providers = await readFile(new URL('../features/admin/shell/AdminProviders.tsx', import.meta.url), 'utf8');
   const shared = await readFile(new URL('../features/admin/shared/AdminShared.jsx', import.meta.url), 'utf8');
-  const imageProcessing = await readFile(new URL('../features/admin/media/adminImageProcessing.js', import.meta.url), 'utf8');
+  const imageProcessing = await readFile(new URL('../features/admin/media/adminImageProcessing.ts', import.meta.url), 'utf8');
+  const preparation = await readFile(new URL('../lib/image-preparation.ts', import.meta.url), 'utf8');
   const proxy = await readFile(new URL('../app/api/admin-media/[id]/route.ts', import.meta.url), 'utf8');
 
   assert.match(source, /上傳圖片/);
   assert.match(source, /調整圖片/);
   assert.match(source, />刪除</);
   assert.match(processor, /react-easy-crop/);
-  assert.match(imageProcessing, /browser-image-compression/);
+  assert.match(imageProcessing, /prepareImage/);
+  assert.match(preparation, /context\.drawImage\(image, crop\.x, crop\.y/);
   assert.match(source, /\/api\/admin-media\//);
   assert.match(proxy, /variant=original/);
   assert.match(source, /const AVATAR_WIDTH = 1200/);
   assert.match(source, /const AVATAR_HEIGHT = 1500/);
   assert.match(source, /cropOnUpload = true/);
-  assert.match(imageProcessing, /fileType: 'image\/webp'/);
-  assert.match(imageProcessing, /canvas\.width = options\.width/);
-  assert.match(imageProcessing, /canvas\.height = options\.height/);
+  assert.match(source, /artwork: true/);
+  assert.match(imageProcessing, /lossless: Boolean\(crop \|\| options\.artwork\)/);
+  assert.match(preparation, /Math\.min\(1, policy\.width \/ crop\.width, policy\.height \/ crop\.height\)/);
   assert.match(processor, /crop: shouldCrop = false/);
   assert.match(providers, /<AdminImageProcessingProvider>/);
   assert.match(source, /useAdminImageProcessing/);
-  assert.match(shared, /processImage\(\{ file, crop: false \}\)/);
+  assert.match(shared, /crop: Boolean\(cropConfig\), cropConfig, output: imageOptions/);
+  assert.match(shared, /processImage\(request\)/);
 });
 
 test('homepage slides expose an editable playback duration', async () => {

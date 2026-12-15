@@ -6,13 +6,14 @@ import { useGallery } from "../useGallery";
 import { ReportStory } from "@/components/weekly/ReportStory";
 import { phases, eventPeriod } from "@/components/weekly/presentation";
 import type { GalleryAlbum, GalleryAlbumSummary } from "@/features/site/types";
+import { thumbnailSet } from "@/components/media/photoSources";
 import ZoomablePhoto from "@/components/media/ZoomablePhoto";
 
 type GalleryPhoto = GalleryAlbum["items"][number];
 const PHOTO_BATCH_SIZE = 4;
 const emptyPhotos: GalleryPhoto[] = [];
 
-function GalleryImage({src,alt,loading="lazy"}:{src:string;alt:string;loading?:"eager"|"lazy"}){
+function GalleryImage({src,srcSet,alt,loading="lazy"}:{src:string;srcSet?:string;alt:string;loading?:"eager"|"lazy"}){
   const [imageState,setImageState]=useState<{src:string;status:"loading"|"loaded"|"error"}>({src,status:"loading"});
   const status=imageState.src===src?imageState.status:"loading";
   const syncCompletedImage=useCallback((image:HTMLImageElement|null)=>{
@@ -20,11 +21,11 @@ function GalleryImage({src,alt,loading="lazy"}:{src:string;alt:string;loading?:"
     setImageState({src,status:image.naturalWidth>0?"loaded":"error"});
   },[src]);
 
-  return <img ref={syncCompletedImage} className={status==="loaded"?"is-loaded":status==="error"?"is-error":""} src={src} alt={alt} loading={loading} decoding="async" onLoad={()=>setImageState({src,status:"loaded"})} onError={()=>setImageState({src,status:"error"})}/>;
+  return <img ref={syncCompletedImage} className={status==="loaded"?"is-loaded":status==="error"?"is-error":""} src={src} srcSet={srcSet} alt={alt} loading={loading} decoding="async" onLoad={()=>setImageState({src,status:"loaded"})} onError={()=>setImageState({src,status:"error"})}/>;
 }
 
 function LightboxImage({photo,onSwipe}:{photo:GalleryPhoto;onSwipe:(direction:-1|1)=>void}){
-  return <ZoomablePhoto src={photo.imageUrl} placeholderSrc={photo.thumbnailUrl||photo.imageUrl} alt={photo.title} onSwipe={onSwipe}/>;
+  return <ZoomablePhoto src={photo.imageUrl} sources={photo.sources} placeholderSrc={photo.thumbnailUrl||photo.imageUrl} alt={photo.title} onSwipe={onSwipe}/>;
 }
 
 function GalleryCollage({photos,onSelect}:{photos:GalleryPhoto[];onSelect:(index:number)=>void}){
@@ -44,7 +45,7 @@ function GalleryCollage({photos,onSelect}:{photos:GalleryPhoto[];onSelect:(index
   },[photos.length,visibleCount]);
 
   return <>
-    <div className="weekly-collage">{photos.slice(0,visibleCount).map((photo,index)=><button key={photo.id} onClick={()=>onSelect(index)} className={`photo-${index%5}`}><GalleryImage src={photo.thumbnailUrl||photo.imageUrl} alt={photo.title}/><span>{String(index+1).padStart(2,"0")}</span></button>)}</div>
+    <div className="weekly-collage">{photos.slice(0,visibleCount).map((photo,index)=><button key={photo.id} onClick={()=>onSelect(index)} className={`photo-${index%5}`}><GalleryImage src={photo.thumbnailUrl||photo.imageUrl} srcSet={thumbnailSet(photo)} alt={photo.title}/><span>{String(index+1).padStart(2,"0")}</span></button>)}</div>
     {visibleCount<photos.length&&<span ref={loadMoreRef} className="weekly-collage-sentinel" aria-hidden="true"><i/>LOADING MORE PHOTOS</span>}
   </>;
 }

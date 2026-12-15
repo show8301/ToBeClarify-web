@@ -1,7 +1,8 @@
-import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AdminButton, AdminDialog } from '@/features/admin/shared/AdminShared.jsx';
 import { AdminImageProcessingContext } from './AdminImageProcessingContext.js';
-import { assertSupportedImage, compressImageFile, cropImageFile, imageFileName } from './adminImageProcessing.js';
+import { assertStaticImage, imageFileName } from '@/lib/image-preparation';
+import { imageSource, prepareAdminImage } from './adminImageProcessing';
 
 const Cropper = lazy(() => import('react-easy-crop'));
 const DEFAULT_CROP = Object.freeze({
@@ -31,6 +32,12 @@ export function AdminImageProcessingProvider({ children }) {
   const sourceUrlRef = useRef('');
   const activePromiseRef = useRef(null);
 
+  useEffect(() => () => {
+    if (sourceUrlRef.current) URL.revokeObjectURL(sourceUrlRef.current);
+    activePromiseRef.current?.reject(new ImageProcessingCanceledError());
+    activePromiseRef.current = null;
+  }, []);
+
   const releaseSource = useCallback(() => {
     if (sourceUrlRef.current) URL.revokeObjectURL(sourceUrlRef.current);
     sourceUrlRef.current = '';
@@ -48,16 +55,16 @@ export function AdminImageProcessingProvider({ children }) {
   }, [releaseSource]);
 
   const processImage = useCallback(async ({ file, sourceUrl, sourceName = 'image', crop: shouldCrop = false, cropConfig, output } = {}) => {
-    let sourceFile = file;
+    let sourceFile = file && shouldCrop ? imageSource(file) : file;
     if (!sourceFile && sourceUrl) {
-      const response = await fetch(sourceUrl, { credentials: 'omit', cache: 'no-store' });
+      const response = await fetch(sourceUrl, { credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(20000) });
       if (!response.ok) throw new Error('無法取得資料庫中的原始圖片。');
       const blob = await response.blob();
       const type = blob.type || 'image/jpeg';
       sourceFile = new File([blob], imageFileName(sourceName, type), { type, lastModified: Date.now() });
     }
-    assertSupportedImage(sourceFile);
-    if (!shouldCrop) return compressImageFile(sourceFile, output);
+    if (!shouldCrop) return prepareAdminImage(sourceFile, output);
+    await assertStaticImage(sourceFile);
     if (activePromiseRef.current) throw new Error('目前已有圖片正在處理。');
 
     const config = { ...DEFAULT_CROP, ...cropConfig };
@@ -68,7 +75,7 @@ export function AdminImageProcessingProvider({ children }) {
     setZoom(1);
     setCropPixels(null);
     setError('');
-    setRequest({ sourceName: sourceFile.name || sourceName, config, output });
+    setRequest({ sourceFile, config, output });
     return new Promise((resolve, reject) => {
       activePromiseRef.current = { resolve, reject };
     });
@@ -80,15 +87,15 @@ export function AdminImageProcessingProvider({ children }) {
   }, [closeRequest, processing]);
 
   const applyCrop = async () => {
-    if (!request) return;
+    if (!request || !cropPixels || processing) return;
     setProcessing(true);
     setError('');
     try {
-      const result = await cropImageFile(cropSource, cropPixels, request.sourceName, {
+      const result = await prepareAdminImage(request.sourceFile, {
         ...request.output,
         width: request.config.width,
         height: request.config.height,
-      });
+      }, cropPixels);
       closeRequest(result);
     } catch (cropError) {
       setError(cropError?.message || '圖片裁切失敗，請重新調整。');
@@ -106,7 +113,7 @@ export function AdminImageProcessingProvider({ children }) {
       className="adminImageCropDialog"
       open={Boolean(request)}
       title={config.title}
-      description={config.description || `拖曳圖片決定裁切位置；輸出固定為 ${config.width} × ${config.height}px WebP。`}
+      description={config.description || `拖曳圖片決定裁切位置，輸出上限為 ${config.width} × ${config.height}px WebP。`}
       onClose={cancel}
       actions={<><AdminButton variant="ghost" onClick={cancel} disabled={processing}>取消</AdminButton><AdminButton onClick={applyCrop} disabled={!cropPixels || processing}>{processing ? '處理中…' : '套用裁切'}</AdminButton></>}
     >
@@ -119,7 +126,7 @@ export function AdminImageProcessingProvider({ children }) {
           <input type="range" min="1" max="3" step="0.01" value={zoom} onChange={(event) => setZoom(Number(event.target.value))} />
           <output>{Math.round(zoom * 100)}%</output>
         </label>
-        <p>{config.hint || `裁切比例為 ${config.width}:${config.height}，輸出格式固定為 WebP。`}</p>
+        <p>{config.hint || `裁切比例為 ${config.width}:${config.height}，小圖保留原有像素。`}</p>
         {error ? <small className="adminImageProcessorError" role="alert">{error}</small> : null}
       </div>
     </AdminDialog>

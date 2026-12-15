@@ -49,6 +49,7 @@ async function proxy(request: Request, { params }: RouteContext) {
 
   const { path } = await params;
   const notificationStream = request.method === "GET" && path.join("/") === "notifications/stream";
+  const mediaUpload = request.method === "POST" && path.join("/") === "media/upload";
   const bgmUpload = request.method === "POST" && path.join("/") === "bgm/tracks";
   const bgmContent = (request.method === "GET" || request.method === "HEAD")
     && path.length === 4 && path[0] === "bgm" && path[1] === "tracks" && path[3] === "content";
@@ -77,7 +78,7 @@ async function proxy(request: Request, { params }: RouteContext) {
       cache: "no-store",
       redirect: "manual",
       signal: bgmUpload || bgmContent ? request.signal
-        : AbortSignal.any([request.signal, AbortSignal.timeout(notificationStream ? 65_000 : 20_000)]),
+        : AbortSignal.any([request.signal, AbortSignal.timeout(notificationStream || mediaUpload ? 65_000 : 20_000)]),
     };
     if (bgmUpload && body) options.duplex = "half";
     const upstream = await fetch(upstreamUrl, options);

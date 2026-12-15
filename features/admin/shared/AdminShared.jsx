@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Dialog } from '@base-ui/react/dialog';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useAdminImageProcessing } from '@/features/admin/media/AdminImageProcessingContext.js';
-import { formatImageFileSize } from '@/features/admin/media/adminImageProcessing.js';
+import { imageStatus, isArtwork } from '@/features/admin/media/adminImageProcessing';
 import { AdminButton } from './AdminButton';
 
 /** @param {{ eyebrow?: import('react').ReactNode, title?: import('react').ReactNode, description?: import('react').ReactNode, actions?: import('react').ReactNode, children?: import('react').ReactNode }} props */
@@ -87,6 +87,8 @@ export function AdminImagePicker({ label = '圖片', value, pendingFile, onChang
   const [preview, setPreview] = useState(value || '');
   const [processing, setProcessing] = useState(false);
   const [feedback, setFeedback] = useState({ status: '', error: '' });
+  const [artwork, setArtwork] = useState(false);
+  const imageOptions = { ...output, artwork: pendingFile ? isArtwork(pendingFile) : artwork };
   const { processImage } = useAdminImageProcessing();
 
   useEffect(() => {
@@ -101,13 +103,11 @@ export function AdminImagePicker({ label = '圖片', value, pendingFile, onChang
 
   const runProcess = async (request) => {
     setProcessing(true);
-    setFeedback({ status: cropConfig ? '請在裁切框調整圖片…' : '正在轉換並壓縮圖片…', error: '' });
+    setFeedback({ status: cropConfig ? '請在裁切框調整圖片…' : '正在準備圖片…', error: '' });
     try {
       const processed = await processImage(request);
       onChange(processed);
-      setFeedback({ status: cropConfig
-        ? `已裁切為 ${cropConfig.width} × ${cropConfig.height}px WebP，檔案大小 ${formatImageFileSize(processed.size)}。`
-        : `已轉為 WebP，檔案大小 ${formatImageFileSize(processed.size)}。`, error: '' });
+      setFeedback({ status: imageStatus(processed), error: '' });
     } catch (error) {
       if (error?.name === 'ImageProcessingCanceledError') setFeedback({ status: '', error: '' });
       else setFeedback({ status: '', error: error?.message || '圖片處理失敗，請重新選擇。' });
@@ -118,7 +118,7 @@ export function AdminImagePicker({ label = '圖片', value, pendingFile, onChang
 
   const handleFile = (file) => {
     if (!file) return;
-    return runProcess({ file, crop: Boolean(cropConfig), cropConfig, output });
+    return runProcess({ file, crop: Boolean(cropConfig), cropConfig, output: imageOptions });
   };
 
   const adjustImage = () => runProcess({
@@ -127,7 +127,7 @@ export function AdminImagePicker({ label = '圖片', value, pendingFile, onChang
     sourceName: 'menu-image',
     crop: true,
     cropConfig,
-    output,
+    output: imageOptions,
   });
 
   return (
@@ -139,6 +139,9 @@ export function AdminImagePicker({ label = '圖片', value, pendingFile, onChang
       <div className="adminImagePreview">
         {preview ? <img src={preview} alt="預覽" /> : <span>尚無圖片</span>}
       </div>
+      {!disabled && !pendingFile ? (
+        <AdminToggle label="文字或插畫（無損）" checked={artwork} onChange={setArtwork} disabled={processing} />
+      ) : null}
       <div className="adminImagePickerActions">
         {!disabled ? <label className={`adminButton adminButton-secondary${processing ? ' isDisabled' : ''}`}>
           {processing ? '處理中…' : '選擇圖片'}

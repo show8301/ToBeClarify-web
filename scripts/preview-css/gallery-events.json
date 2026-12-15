@@ -1,0 +1,27 @@
+[
+  {
+    "selector": ".report-hero.has-art",
+    "context": [],
+    "declarations": { "grid-template-columns": "minmax(0,1.15fr) minmax(0,1fr)" }
+  },
+  {
+    "selector": ".report-hero.has-art",
+    "context": ["@container story (max-width: 670px)"],
+    "declarations": { "grid-template-columns": "minmax(0,1fr)" }
+  },
+  {
+    "selector": ".report-blocks",
+    "context": ["@container story (max-width: 670px)"],
+    "declarations": { "gap": "12px" }
+  },
+  {
+    "selector": ".event-preview-frame[data-mobile=true]",
+    "context": [],
+    "declarations": { "max-width": "390px" }
+  },
+  {
+    "selector": ".event-dialog .adminFormGrid",
+    "context": ["@media (max-width: 650px)"],
+    "declarations": { "grid-template-columns": "minmax(0,1fr)" }
+  }
+]

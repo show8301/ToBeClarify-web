@@ -85,16 +85,16 @@ export function AdminGuestbookComposer(props: ComposerProps) {
         <AdminField label="留言內容">
           <textarea required maxLength={2000} value={props.content} onChange={(event) => props.onContentChange(event.target.value)} rows={4} />
         </AdminField>
-        <AdminField label="附圖" hint="選填，送出前自動壓縮">
+        <AdminField label="附圖" hint="選填，系統會自動調整圖片大小">
           <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" disabled={props.busy || processing} onChange={(event) => void chooseImage(event.target.files?.[0])} />
         </AdminField>
-        {processing ? <p role="status">正在壓縮圖片…</p> : null}
+        {processing ? <p role="status">正在準備圖片…</p> : null}
         {imageError ? <p className="adminFormError" role="alert">{imageError}</p> : null}
         {image ? <div className="adminGuestbookImagePreview">
-          {/* The compressed data URL is temporary and removed after a successful post. */}
+          {/* The preview data URL is temporary and removed after a successful post. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={image.previewUrl} alt="留言附件預覽" />
-          <span>已壓縮至 {(image.size / 1024).toFixed(0)} KB</span>
+          <span>待上傳 {(image.size / 1024).toFixed(0)} KB</span>
           <button className={SECONDARY_BUTTON_CLASS} type="button" disabled={props.busy} onClick={() => { void chooseImage(); if (fileInput.current) fileInput.current.value = ""; }}>移除圖片</button>
         </div> : null}
         <div className="adminGuestbookActions">

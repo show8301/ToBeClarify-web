@@ -14,9 +14,7 @@ export async function generateMetadata({params}:{params:Promise<{id:string}>}):P
 export default async function GalleryModalPage({params}:{params:Promise<{id:string}>}){
   const {id}=await params;
   const home=getSiteHome();
-  const selected=await getGalleryAlbum(id);
-  if(!selected)notFound();
-  const albums=(await Promise.all(getGalleryAlbums().filter(album=>album.id!==id).map((album)=>getGalleryAlbum(album.id)))).filter((album)=>album!==null);
-  albums.push(selected);
-  return <SiteChrome navigation={home.navigation} shopInfo={home.shopInfo} pageVisibility={home.pageVisibility}><GalleryArchive albums={albums} initialAlbumId={id}/></SiteChrome>;
+  const [selected, albums] = await Promise.all([getGalleryAlbum(id), getGalleryAlbums()]);
+  if (selected === null) notFound();
+  return <SiteChrome navigation={home.navigation} shopInfo={home.shopInfo} pageVisibility={home.pageVisibility}><GalleryArchive albums={albums} initialAlbum={selected} initialId={id}/></SiteChrome>;
 }

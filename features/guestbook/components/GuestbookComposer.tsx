@@ -97,9 +97,9 @@ export function GuestbookComposer({ onSubmit, busy, cooldown, initialName, reply
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={image.previewUrl} alt="即將公開的留言附件預覽" />
             <button type="button" disabled={busy} onClick={() => { void chooseImage(); if (fileInput.current) fileInput.current.value = ""; }}>移除圖片</button>
-            <p>圖片尚未發佈，壓縮後 {(image.size / 1024).toFixed(0)} KB，送出後會與{reply ? "回覆" : "留言"}一起公開。</p>
+            <p>圖片尚未發佈，待上傳 {(image.size / 1024).toFixed(0)} KB，送出後會與{reply ? "回覆" : "留言"}一起公開。</p>
           </div> : null}
-          {reading ? <p role="status">正在壓縮圖片…</p> : null}
+          {reading ? <p role="status">正在準備圖片…</p> : null}
           {imageError ? <p role="alert">{imageError}</p> : null}
         </details>
       </div>

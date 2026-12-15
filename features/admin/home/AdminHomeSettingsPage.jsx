@@ -1,3 +1,4 @@
+import { CarouselFields, carouselCopy } from './CarouselFields';
 import { useEffect, useState } from 'react';
 import { adminApi } from '@/features/admin/api/client.js';
 import {
@@ -51,7 +52,6 @@ export function AdminHomeSettingsPage() {
 
   const updateSite = (key, value) => setSite((current) => ({ ...current, [key]: value }));
   const updateRuleEditor = (key, value) => setEditingRule((current) => ({ ...current, [key]: value }));
-  const updateCarouselEditor = (key, value) => setEditingCarousel((current) => ({ ...current, [key]: value }));
   const updateSlideEditor = (key, value) => setEditingSlide((current) => ({ ...current, [key]: value }));
 
   const saveRuleEditor = () => {
@@ -60,7 +60,9 @@ export function AdminHomeSettingsPage() {
   };
 
   const saveCarouselEditor = () => {
-    setCarousels((current) => current.map((item) => item.id === editingCarousel.id ? editingCarousel : item));
+    setCarousels((current) => current.some((item) => item.id === editingCarousel.id)
+      ? current.map((item) => item.id === editingCarousel.id ? editingCarousel : item)
+      : [...current, editingCarousel]);
     setEditingCarousel(null);
   };
 
@@ -99,13 +101,13 @@ export function AdminHomeSettingsPage() {
       for (const carousel of carousels) {
         let overrideMediaId = carousel.overrideMediaId || null;
         let overrideImageUrl = carousel.overrideImageUrl || null;
-        if (carousel._file) {
+        if (carousel._file && (carousel.customFields & 8)) {
           const uploaded = await adminApi.uploadMedia(carousel._file, 'site');
           overrideMediaId = uploaded.id;
           overrideImageUrl = uploaded.url;
         }
         await adminApi.saveHomeCarousel(carousel.id?.startsWith('local-') ? null : carousel.id, {
-          albumId: carousel.albumId || null, overrideTitle: carousel.overrideTitle, overrideSummary: carousel.overrideSummary,
+          albumId: carousel.albumId || null, customFields: carousel.customFields, overrideTitle: carousel.overrideTitle, overrideSummary: carousel.overrideSummary,
           overrideMediaId, overrideImageUrl, eventTimeSnapshot: carousel.eventTimeSnapshot || null,
           ctaLabel: carousel.ctaLabel || '查看完整活動', sortOrder: Number(carousel.sortOrder) || 0, isEnabled: carousel.isEnabled,
         });
@@ -141,11 +143,10 @@ export function AdminHomeSettingsPage() {
   };
   const addCarousel = () => {
     const item = {
-      id: newId(), albumId: reports[0]?.id || '', overrideTitle: reports[0]?.albumTitle || '', overrideSummary: reports[0]?.albumDescription || '',
-      overrideMediaId: null, overrideImageUrl: reports[0]?.coverImageUrl || '', eventTimeSnapshot: reports[0]?.periodText || '', ctaLabel: '查看完整活動',
+      id: newId(), albumId: reports.find((row) => row.isPublished)?.id, customFields: 0,
+      overrideTitle: '', overrideSummary: '', overrideMediaId: null, overrideImageUrl: '', eventTimeSnapshot: '', ctaLabel: '查看活動',
       sortOrder: carousels.length, isEnabled: true, _file: null,
     };
-    setCarousels((current) => [...current, item]);
     setEditingCarousel(item);
   };
   const addSlide = () => {
@@ -170,13 +171,6 @@ export function AdminHomeSettingsPage() {
     if (editingSlide?.id === item.id) setEditingSlide(null);
   };
 
-  const selectCarouselReport = (albumId) => {
-    const selected = reports.find((value) => value.id === albumId);
-    setEditingCarousel((current) => ({
-      ...current, albumId,
-      ...(selected ? { overrideTitle: selected.albumTitle, overrideSummary: selected.albumDescription || '', overrideImageUrl: selected.coverImageUrl, eventTimeSnapshot: selected.periodText || '' } : {}),
-    }));
-  };
 
   return (
     <AdminPage eyebrow="Homepage Studio" title="首頁設定" description="管理首頁背景幻燈片、店舖資訊、店內規則與慶典情報輪播。導覽列與 Footer 維持系統固定，不在此開放編輯。" actions={<AdminButton onClick={saveAll} disabled={saving}>{saving ? '儲存中…' : '儲存全部變更'}</AdminButton>}>
@@ -225,12 +219,24 @@ export function AdminHomeSettingsPage() {
           />
         </AdminPanel>
 
-        <AdminPanel title="首頁週報輪播" description="首頁輪播只選擇艾歐澤亞週報；拖曳卡片調整順序，點擊卡片開啟編輯，圖片會在儲存全部變更時才上傳。" actions={<AdminButton variant="secondary" onClick={addCarousel} disabled={!reports.length}>新增輪播</AdminButton>}>
+        <AdminPanel title="首頁週報輪播" description="首頁輪播只選擇艾歐澤亞週報；拖曳卡片調整順序，點擊卡片開啟編輯，圖片會在儲存全部變更時才上傳。" actions={<AdminButton variant="secondary" onClick={addCarousel} disabled={!reports.some((row) => row.isPublished)}>新增輪播</AdminButton>}>
           <AdminDragList
             items={carousels}
             onReorder={setCarousels}
             onItemClick={(item) => setEditingCarousel({ ...item })}
-            renderItem={(item) => <><div className="adminDragCardWithImage">{item.overrideImageUrl ? <img src={item.overrideImageUrl} alt="" /> : null}<div><strong>{item.overrideTitle || '未命名輪播'}</strong><small>{item.overrideSummary || '沒有摘要'}</small></div></div><div className="adminDragCardMeta"><em>{item.isEnabled ? '啟用' : '停用'}</em><AdminButton variant="danger" onClick={(event) => { event.stopPropagation(); removeCarousel(item); }}>刪除</AdminButton></div></>}
+            renderItem={(item) => {
+              const copy = carouselCopy(item, reports);
+              return <>
+                <div className="adminDragCardWithImage">
+                  {copy.image && <img src={copy.image} alt="" />}
+                  <div><strong>{copy.overrideTitle}</strong><small>{copy.overrideSummary || '沒有摘要'}</small></div>
+                </div>
+                <div className="adminDragCardMeta">
+                  <em>{!copy.published ? '週報未公開' : item.isEnabled ? '啟用' : '停用'}</em>
+                  <AdminButton variant="danger" onClick={(event) => { event.stopPropagation(); removeCarousel(item); }}>刪除</AdminButton>
+                </div>
+              </>;
+            }}
             emptyText="尚無首頁輪播，請新增第一筆。"
           />
         </AdminPanel>
@@ -241,7 +247,7 @@ export function AdminHomeSettingsPage() {
       </AdminDialog>
 
       <AdminDialog open={Boolean(editingCarousel)} title={editingCarousel?.id?.startsWith('local-') ? '新增首頁輪播' : '編輯首頁輪播'} description="排序請回到卡片清單拖曳調整。" onClose={() => setEditingCarousel(null)} actions={<><AdminButton variant="ghost" onClick={() => setEditingCarousel(null)}>取消</AdminButton><AdminButton onClick={saveCarouselEditor}>完成編輯</AdminButton></>}>
-        {editingCarousel ? <div className="adminFormGrid"><AdminField label="對應週報" className="span-2"><select value={editingCarousel.albumId || ''} onChange={(event) => selectCarouselReport(event.target.value)}>{reports.map((report) => <option key={report.id} value={report.id}>{report.albumTitle}</option>)}</select></AdminField><AdminField label="首頁標題"><input value={editingCarousel.overrideTitle} onChange={(event) => updateCarouselEditor('overrideTitle', event.target.value)} /></AdminField><AdminField label="時間文字"><input value={editingCarousel.eventTimeSnapshot || ''} onChange={(event) => updateCarouselEditor('eventTimeSnapshot', event.target.value)} /></AdminField><AdminField label="首頁摘要" className="span-2"><textarea rows="4" value={editingCarousel.overrideSummary} onChange={(event) => updateCarouselEditor('overrideSummary', event.target.value)} /></AdminField><AdminField label="按鈕文字"><input value={editingCarousel.ctaLabel || ''} onChange={(event) => updateCarouselEditor('ctaLabel', event.target.value)} /></AdminField><AdminImagePicker label="首頁輪播圖片覆寫" value={editingCarousel.overrideImageUrl} pendingFile={editingCarousel._file} onChange={(file) => updateCarouselEditor('_file', file)} onClear={() => { updateCarouselEditor('_file', null); updateCarouselEditor('overrideImageUrl', ''); updateCarouselEditor('overrideMediaId', null); }} /><div className="adminFormWide"><AdminToggle checked={editingCarousel.isEnabled} onChange={(value) => updateCarouselEditor('isEnabled', value)} /></div></div> : null}
+        {editingCarousel && <CarouselFields reports={reports} value={editingCarousel} update={setEditingCarousel} />}
       </AdminDialog>
 
       <AdminDialog open={Boolean(editingSlide)} title={editingSlide?.id?.startsWith('local-') ? '新增首頁幻燈片' : '編輯首頁幻燈片'} description="圖片會先在本機預覽，按下首頁的儲存按鈕後才會上傳。排序請回到卡片清單拖曳調整。" onClose={() => setEditingSlide(null)} actions={<><AdminButton variant="ghost" onClick={() => setEditingSlide(null)}>取消</AdminButton><AdminButton onClick={saveSlideEditor}>完成編輯</AdminButton></>}>

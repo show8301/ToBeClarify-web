@@ -1,3 +1,6 @@
+import type { PhotoSource } from "@/components/media/photoSources";
+import type { EventContent, EventStatus } from "@/components/weekly/types";
+
 export type NavigationItem = {
   id:string;
   label:string;
@@ -25,7 +28,7 @@ export type ShopInfo = {
 export type HomeSlide = { id:string; imageUrl:string; displaySeconds:number };
 export type HomeCarousel = {
   id:string; albumId:string; title:string; summary:string; eventTime:string;
-  ctaLabel:string; imageUrl:string; albumExists:boolean;
+  ctaLabel:string; imageUrl:string; albumExists:boolean; eventStatus?:EventStatus | null;
 };
 export type ShopRule = { id:string; ruleText:string; ruleNote:string|null };
 export type LiveUpdateConfig = {
@@ -88,11 +91,14 @@ export type MenuData = { contractVersion?:number; champagnePolicyVersion?:number
 export type GalleryAlbumSummary = {
   id:string; albumTitle:string; albumDescription:string; coverImageUrl:string;
   periodText:string; endsAt:string;
+  photoCount?:number;
+  eventStatus?:EventStatus | null;
 };
 export type GalleryPhoto = {
+  sources?: PhotoSource[];
   id:string; imageUrl:string; thumbnailUrl:string; title:string; caption:string|null; shotAt:string;
 };
-export type GalleryAlbum = GalleryAlbumSummary & { details:string[]; items:GalleryPhoto[] };
+export type GalleryAlbum = GalleryAlbumSummary & { details:string[]; items:GalleryPhoto[]; eventContent?: EventContent | null };
 
 export type RankingItem = {
   id:string; rankingType:"staffRanking"|"monetaryRanking"; targetId:string;

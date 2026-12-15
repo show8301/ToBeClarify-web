@@ -63,6 +63,8 @@ export function useStaffDutyStatus() {
     const status = statuses?.get(id);
     return {
       isKnown: Boolean(status),
+      // Keep both values together so a cleared link overrides the cached profile.
+      profileLink: status && { profileLinkUrl: status.profileLinkUrl, profileLinkText: status.profileLinkText },
       isWorkingToday: status?.isWorkingToday ?? false,
       isNominatable: status?.isNominatable ?? false,
       label: status ? (status.isWorkingToday ? "ON DUTY" : "OFF DUTY") : "STATUS",

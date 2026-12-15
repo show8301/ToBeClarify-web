@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { StaffCardByline, StaffProfileName } from '@/components/staff/StaffProfileName';
+import { getProfileLinkUrl, PROFILE_LINK_TEXT_LIMIT, PROFILE_LINK_URL_LIMIT } from '@/components/staff/profile-link';
 import { adminApi } from '@/features/admin/api/client.js';
 import { useAdminAuth } from '@/features/admin/auth/AdminAuthContext';
 import { AdminAvatarPicker } from '@/features/admin/media/AdminAvatarPicker.jsx';
@@ -19,6 +21,7 @@ const emptyStaff = {
   id: '', displayName: '', nickname: '', avatarMediaId: null, avatarUrl: '', avatarFile: null, avatarPreviewUrl: '',
   signatureSupported: false, signatureMediaId: null, signatureUrl: '', signatureFile: null, signaturePreviewUrl: '',
   roleTitle: '', shortBio: '', profileBio: '', isWorkingToday: false,
+  profileLinkSupported: false, profileLinkUrl: '', profileLinkText: '',
   bufferMinutes: '', isNominatable: false,
   todayWorkMode: { businessDate: '', isWorking: false, stopAcceptingNewOrders: false, scheduledRoles: ['service'], activeRoles: ['service'] },
   sortOrder: 0, isActive: true, services: [], gallery: [],
@@ -87,6 +90,9 @@ function toEditor(value) {
   return {
     ...emptyStaff,
     ...value,
+    profileLinkSupported: Object.hasOwn(value, 'profileLinkUrl') && Object.hasOwn(value, 'profileLinkText'),
+    profileLinkUrl: typeof value.profileLinkUrl === 'string' ? value.profileLinkUrl : '',
+    profileLinkText: typeof value.profileLinkText === 'string' ? value.profileLinkText : '',
     signatureSupported: Object.prototype.hasOwnProperty.call(value || {}, 'signatureMediaId') || Object.prototype.hasOwnProperty.call(value || {}, 'signatureUrl'),
     avatarFile: null,
     avatarPreviewUrl: '',
@@ -282,13 +288,27 @@ export function AdminStaffSettingsPage() {
   };
 
   const save = async () => {
-    if (!canEditSelected || !form.id) return;
+    if (!canEditSelected || !form.id || saving) return;
     const missingFields = [];
     if (!form.displayName?.trim()) missingFields.push('顯示名稱');
     if (!form.shortBio?.trim()) missingFields.push('卡片簡介');
     const bufferMinutes = optionalNumber(form.bufferMinutes);
     if (missingFields.length) {
       setMessage(`請填寫必填欄位：${missingFields.join('、')}。`);
+      return;
+    }
+    const profileLinkUrl = form.profileLinkUrl.trim() || null;
+    const profileLinkText = form.profileLinkText.trim() || null;
+    if (profileLinkText && !profileLinkUrl) {
+      setMessage('填寫取代文字時，請一併填寫超連結。');
+      return;
+    }
+    if (profileLinkUrl && !getProfileLinkUrl(profileLinkUrl)) {
+      setMessage('請填寫完整的 http:// 或 https:// 網址，不可包含登入資訊。');
+      return;
+    }
+    if (profileLinkUrl && !form.profileLinkSupported) {
+      setMessage('目前只能預覽超連結，尚未儲存任何變更。請等伺服器更新後重新載入，或清空連結與取代文字再儲存其他資料。');
       return;
     }
     const invalidService = (form.services || []).find((item) => (
@@ -349,6 +369,7 @@ export function AdminStaffSettingsPage() {
         displayName: form.displayName, nickname: form.nickname || null, avatarMediaId, avatarUrl,
         signatureMediaId, signatureUrl,
         roleTitle: form.roleTitle || null, shortBio: form.shortBio || null, profileBio: form.profileBio || null,
+        ...(form.profileLinkSupported ? { profileLinkUrl, profileLinkText } : {}),
         bufferMinutes, isNominatable: form.isNominatable === true,
         sortOrder: canManageAll ? Number(form.sortOrder) || 0 : Number(staffList.find((item) => item.id === form.id)?.sortOrder) || 0,
         isActive: form.isActive,
@@ -533,6 +554,17 @@ export function AdminStaffSettingsPage() {
                 <div className="adminStaffBasicToggle"><AdminToggle checked={form.isNominatable === true} disabled={isReadOnly} onChange={(value) => update('isNominatable', value)} label="開放指名" /><small>公開卡片是否顯示「可以指名」；這是長期服務設定；當班接單與職位請至營業工作台調整。</small></div>
                 <AdminField label="卡片簡介" className="span-2" required><textarea required disabled={isReadOnly} rows="3" value={form.shortBio || ''} onChange={(event) => update('shortBio', event.target.value)} /></AdminField>
                 <AdminField label="詳細介紹" className="span-2"><textarea disabled={isReadOnly} rows="7" value={form.profileBio || ''} onChange={(event) => update('profileBio', event.target.value)} /></AdminField>
+                <AdminField label="超連結" className="span-2">
+                  <input type="url" placeholder="https://example.com" maxLength={PROFILE_LINK_URL_LIMIT}
+                    disabled={isReadOnly} value={form.profileLinkUrl} onChange={(event) => update('profileLinkUrl', event.target.value)} />
+                </AdminField>
+                <AdminField label="取代文字" className="span-2">
+                  <input placeholder="留空時顯示原網址" maxLength={PROFILE_LINK_TEXT_LIMIT}
+                    disabled={isReadOnly} value={form.profileLinkText} onChange={(event) => update('profileLinkText', event.target.value)} />
+                </AdminField>
+                {!form.profileLinkSupported && !isReadOnly && (
+                  <p className="adminWorkStatusHint adminFormWide">目前可在「詳細資料預覽」查看超連結，伺服器更新後才能儲存連結。</p>
+                )}
                 <AdminAvatarPicker label="頭像" value={form.avatarUrl} pendingFile={form.avatarFile} hint="選擇圖片後會開啟 4:5 裁切框，輸出上限為 1200 × 1500px WebP。既有頭像也能重新調整。儲存店員資料後才會正式上傳。" disabled={isReadOnly} onChange={updateAvatarFile} onClear={() => { update('avatarFile', null); update('avatarPreviewUrl', ''); update('avatarUrl', ''); update('avatarMediaId', null); }} />
                 <AdminAvatarPicker kind="signature" label="顯示名稱簽名圖" value={form.signatureUrl} pendingFile={form.signatureFile} hint={form.signatureSupported ? "選擇帶透明背景的 PNG 或 WebP 後會開啟 3:2 裁切框，保留透明通道，無損輸出上限為 1200 × 800px WebP。上傳後公開卡片會用簽名圖取代文字顯示名稱；未上傳時仍顯示文字。" : "目前 API 尚未提供簽名圖欄位；待 API 更新後此功能會自動啟用。"} disabled={isReadOnly || !form.signatureSupported} onChange={updateSignatureFile} onClear={() => { update('signatureFile', null); update('signaturePreviewUrl', ''); update('signatureUrl', ''); update('signatureMediaId', null); }} />
               </div>
@@ -612,7 +644,6 @@ function StaffPreview({ form, navigation, onOpenDetail }) {
 
 function StaffPublicCard({ form, navigation }) {
   const displayName = form.displayName || form.nickname || '未命名店員';
-  const nickname = form.nickname && form.nickname !== form.displayName ? form.nickname : '';
   const role = form.roleTitle || 'DREAM STAFF';
   const avatarUrl = form.avatarPreviewUrl || form.avatarUrl;
   const signatureUrl = form.signaturePreviewUrl || form.signatureUrl;
@@ -632,7 +663,7 @@ function StaffPublicCard({ form, navigation }) {
       <div className="adminRosterCardHeading">
         {signatureUrl ? <img src={signatureUrl} alt={`${displayName} 的簽名`} /> : <h2>{displayName}</h2>}
       </div>
-      {nickname ? <em>✦　暱稱｜{nickname}　✦</em> : null}
+      <StaffCardByline name={displayName} nickname={form.nickname} url={form.profileLinkUrl} text={form.profileLinkText} />
       <p>{form.shortBio || '這位夢境成員正在準備自己的介紹。'}</p>
       <div className="adminRosterCardLower">
         {services.length ? <div className="adminRosterServiceChips" aria-label="可提供服務">{services.slice(0, 2).map((item, index) => <span key={item.id}><img src={`/assets/staff-card-chip-icon-${index === 0 ? 'a' : 'b'}.png`} alt="" />{item.serviceName}</span>)}{services.length > 2 ? <i><img src="/assets/staff-card-chip-icon-c.png" alt="" />+{services.length - 2}</i> : null}</div> : null}
@@ -669,7 +700,13 @@ function StaffDetailPreview({ form, navigation, imageIndex = 0, onImageChange, o
       <div className={`adminPreviewDutyStamp ${form.isWorkingToday ? 'isOnline' : ''}`}><i /><span><small>{form.isWorkingToday ? 'ON DUTY' : 'OFF DUTY'}　·　TODAY</small><b>{form.statusText || (form.isWorkingToday ? '待命中' : '未執勤')}</b></span><em>LD</em></div>
     </div>
     <div className="adminPreviewDossier">
-      <div className="adminPreviewDossierHead"><div><small>DISPLAY NAME</small><h2>{displayName}</h2></div><b>{navigation.number}</b></div>
+      <div className="adminPreviewDossierHead">
+        <div>
+          <small>DISPLAY NAME</small>
+          <StaffProfileName heading="h2" name={displayName} url={form.profileLinkUrl} text={form.profileLinkText} />
+        </div>
+        <b>{navigation.number}</b>
+      </div>
       <div className="adminPreviewRoleRow"><span>{role}</span>{form.nickname ? <i>AKA.　{form.nickname}</i> : null}</div>
       <div className="adminPreviewDossierScroll">
         <section>

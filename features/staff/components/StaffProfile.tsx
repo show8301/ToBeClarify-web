@@ -7,6 +7,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import type { GalleryImage, StaffDetail, StaffSummary } from "@/features/staff/types";
 import { thumbnailSet } from "@/components/media/photoSources";
 import ZoomablePhoto from "@/components/media/ZoomablePhoto";
+import { StaffProfileName } from "@/components/staff/StaffProfileName";
 
 const fallbackPortrait = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='1000'%3E%3Crect width='100%25' height='100%25' fill='%23d9d2c5'/%3E%3Ccircle cx='400' cy='390' r='150' fill='%23eee9df'/%3E%3Cpath d='M150 950c30-240 150-350 250-350s220 110 250 350' fill='%23eee9df'/%3E%3C/svg%3E";
 
@@ -82,6 +83,7 @@ export default function StaffProfile({ staff, index, navigation, source=null, em
   const [currentStaff, setCurrentStaff] = useState(staff);
   const getDutyStatus = useStaffDutyStatus();
   const duty = getDutyStatus(currentStaff.id);
+  const profileLink = duty.profileLink ?? currentStaff;
   const [lightboxIndex, setLightboxIndex] = useState<number|null>(null);
   const [leaving, setLeaving] = useState(false);
   const [staffSwitch, setStaffSwitch] = useState<StaffSwitchState>(idleStaffSwitch);
@@ -241,7 +243,18 @@ export default function StaffProfile({ staff, index, navigation, source=null, em
         {!embedded?<span className="portrait-swipe-hint">SWIPE TO SWITCH STAFF ↔</span>:null}
       </motion.div>
       <motion.div className="dossier" initial={reduceMotion?false:{opacity:0,x:92,y:16,rotate:1.4,scale:.975}} animate={{opacity:1,x:0,y:0,rotate:0,scale:1}} transition={{type:"spring",stiffness:105,damping:18,mass:.9,delay:.2}}>
-        <motion.div className="dossier-head" initial={reduceMotion?false:{opacity:0,clipPath:"inset(0 100% 0 0)"}} animate={{opacity:1,clipPath:"inset(0 0% 0 0)"}} transition={{duration:.52,ease:[.22,1,.36,1],delay:.42}}><div><span>DISPLAY NAME</span><h1>{currentStaff.displayName}</h1></div><motion.b className="file-number" initial={reduceMotion?false:{scale:0,rotate:-18}} animate={{scale:1,rotate:0}} transition={{type:"spring",stiffness:260,damping:16,delay:.72}}>{String(currentIndex+1).padStart(2,"0")}</motion.b></motion.div>
+        <motion.div className="dossier-head" initial={reduceMotion?false:{opacity:0,clipPath:"inset(0 100% 0 0)"}} animate={{opacity:1,clipPath:"inset(0 0% 0 0)"}} transition={{duration:.52,ease:[.22,1,.36,1],delay:.42}}>
+          <div>
+            <span>DISPLAY NAME</span>
+            <StaffProfileName
+              heading="h1"
+              name={currentStaff.displayName}
+              url={profileLink.profileLinkUrl}
+              text={profileLink.profileLinkText}
+            />
+          </div>
+          <motion.b className="file-number" initial={reduceMotion?false:{scale:0,rotate:-18}} animate={{scale:1,rotate:0}} transition={{type:"spring",stiffness:260,damping:16,delay:.72}}>{String(currentIndex+1).padStart(2,"0")}</motion.b>
+        </motion.div>
         <motion.div className="role-row" initial={reduceMotion?false:{scaleX:0}} animate={{scaleX:1}} style={{transformOrigin:"left center"}} transition={{duration:.42,ease:[.22,1,.36,1],delay:.58}}><motion.span initial={reduceMotion?false:{opacity:0,x:-14}} animate={{opacity:1,x:0}} transition={{delay:.78,duration:.25}}>{currentStaff.roleTitle||"DREAM STAFF"}</motion.span>{currentStaff.nickname&&<motion.i initial={reduceMotion?false:{opacity:0,x:14}} animate={{opacity:1,x:0}} transition={{delay:.84,duration:.25}}>AKA. {currentStaff.nickname}</motion.i>}</motion.div>
         <motion.div className="dossier-scroll" initial={reduceMotion?"visible":"hidden"} animate="visible" variants={{hidden:{},visible:{transition:{delayChildren:.68,staggerChildren:.1}}}}>
           <motion.section className="gallery-block" variants={{hidden:reduceMotion?{opacity:1}:{opacity:0,y:20},visible:{opacity:1,y:0}}} transition={{duration:.36,ease:[.22,1,.36,1]}}><header><b>影像紀錄</b><button onClick={()=>images.length&&setLightboxIndex(0)} disabled={!images.length}>OPEN LIGHTBOX ↗</button></header><div className="filmstrip">{images.slice(0,6).map((image,i)=><button key={image.id} onClick={()=>setLightboxIndex(i)} aria-label={`查看第 ${i+1} 張照片`}><img src={image.thumbnailUrl||image.imageUrl} srcSet={thumbnailSet(image)} alt="" loading="lazy" decoding="async"/><span>{String(i+1).padStart(2,"0")}</span></button>)}</div></motion.section>

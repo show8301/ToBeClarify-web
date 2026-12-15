@@ -14,6 +14,8 @@ export function parseStaffDutyStatuses(value: unknown): StaffDutyStatus[] {
     }
     return {
       id: item.id,
+      profileLinkUrl: "profileLinkUrl" in item && typeof item.profileLinkUrl === "string" ? item.profileLinkUrl : null,
+      profileLinkText: "profileLinkText" in item && typeof item.profileLinkText === "string" ? item.profileLinkText : null,
       isWorkingToday: item.isWorkingToday,
       currentStatus: item.currentStatus,
       statusText: item.statusText,

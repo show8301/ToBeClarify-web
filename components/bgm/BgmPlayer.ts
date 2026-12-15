@@ -6,6 +6,9 @@ const SETTINGS_TTL_MS = 60_000;
 
 export const initialPlayerState: PlayerState = {
   available: false,
+  trackId: undefined,
+  tracks: [],
+  shuffle: false,
   suspended: false,
   status: "paused",
   volume: 25,
@@ -38,12 +41,15 @@ function shuffled(ids: string[]) {
 
 export class BgmPlayer {
   private readonly audio = new Audio();
-  private readonly preferences = readPreferences();
+  private readonly preferences: Preferences;
   private readonly volumeSupported: boolean;
   private settings: PublicBgm | null = null;
   private request: AbortController | null = null;
   private refreshedAt = 0;
   private queue: string[] = [];
+  private shuffleOverride: boolean | undefined;
+  private previousRound: string[] | undefined;
+  private nextRound: string[] | undefined;
   private index = 0;
   private selected: string | undefined;
   private failed = new Set<string>();
@@ -53,7 +59,8 @@ export class BgmPlayer {
   private disposed = false;
   private playVersion = 0;
 
-  constructor(private readonly update: (state: PlayerState) => void) {
+  constructor(private readonly update: (state: PlayerState) => void, private readonly personal = false) {
+    this.preferences = personal ? {} : readPreferences();
     this.audio.preload = "none";
     this.audio.volume = 0.5;
     this.volumeSupported = this.audio.volume === 0.5;
@@ -103,6 +110,24 @@ export class BgmPlayer {
     this.play();
   };
 
+  skip = (direction: -1 | 1) => {
+    if (!this.personal || this.suspended || this.queue.length < 2) return;
+    this.failed.clear();
+    this.move(direction);
+    if (this.wantsPlayback) this.play();
+    else {
+      this.clearSource();
+      this.setStatus("paused");
+    }
+  };
+
+  toggleShuffle = () => {
+    if (!this.personal || this.suspended || this.queue.length < 2) return;
+    this.shuffleOverride = !this.shuffle;
+    this.resetQueue(this.queue[this.index]);
+    this.publish();
+  };
+
   setVolume = (volume: number) => {
     if (!isBgmVolume(volume)) return;
     this.preferences.volume = volume;
@@ -148,6 +173,8 @@ export class BgmPlayer {
     const ids = next?.settings.isEnabled ? next.tracks.map(track => track.id) : [];
     if (ids.length === 0) {
       this.wantsPlayback = false;
+      this.shuffleOverride = undefined;
+      this.previousRound = this.nextRound = undefined;
       this.queue = [];
       this.failed.clear();
       this.clearSource();
@@ -159,14 +186,10 @@ export class BgmPlayer {
     const changed = !previous || previous.settings.playbackMode !== mode || !this.queue.length
       || previous.tracks.length !== ids.length || previous.tracks.some((track, index) => track.id !== ids[index]);
     if (changed) {
-      const current = this.selected;
+      const current = this.personal ? this.queue[this.index] : this.selected;
       this.failed.clear();
-      this.queue = mode === "single" ? ids.slice(0, 1) : mode === "shuffle" ? shuffled(ids) : ids;
-      if (mode === "shuffle" && current && this.queue.includes(current)) {
-        this.queue = [current, ...this.queue.filter(id => id !== current)];
-      }
-      this.index = Math.max(0, current ? this.queue.indexOf(current) : 0);
-      if (this.queue[this.index] !== current) this.clearSource();
+      this.resetQueue(current);
+      if (this.queue[this.index] !== this.selected) this.clearSource();
     }
     this.applyVolume();
     if (!previous?.settings.isEnabled || previous.tracks.length === 0) {
@@ -179,6 +202,48 @@ export class BgmPlayer {
       return;
     }
     this.publish();
+  }
+
+  private get shuffle() {
+    return this.shuffleOverride ?? this.settings?.settings.playbackMode === "shuffle";
+  }
+
+  private resetQueue(current: string | undefined) {
+    const ids = this.settings?.tracks.map(track => track.id) ?? [];
+    this.previousRound = this.nextRound = undefined;
+    if (this.shuffle) {
+      this.queue = current && ids.includes(current)
+        ? [current, ...shuffled(ids.filter(id => id !== current))]
+        : shuffled(ids);
+    } else {
+      this.queue = !this.personal && this.settings?.settings.playbackMode === "single" ? ids.slice(0, 1) : ids;
+    }
+    this.index = current ? Math.max(0, this.queue.indexOf(current)) : 0;
+  }
+
+  private move(direction: -1 | 1) {
+    this.index += direction;
+    if (this.index >= this.queue.length) {
+      if (this.shuffle && this.personal) {
+        // Keep the adjacent round so Back and Forward retrace the same songs.
+        this.previousRound = this.queue;
+        this.queue = this.nextRound ?? shuffled(this.queue);
+        this.nextRound = undefined;
+        if (this.queue.length > 1 && this.queue[0] === this.previousRound.at(-1)) {
+          [this.queue[0], this.queue[1]] = [this.queue[1], this.queue[0]];
+        }
+      } else if (this.shuffle) {
+        this.queue = shuffled(this.queue);
+      }
+      this.index = 0;
+    } else if (this.index < 0) {
+      if (this.previousRound) {
+        this.nextRound = this.queue;
+        this.queue = this.previousRound;
+        this.previousRound = undefined;
+      }
+      this.index = this.queue.length - 1;
+    }
   }
 
   private onEnded = () => {
@@ -197,13 +262,10 @@ export class BgmPlayer {
       this.setStatus("error");
       return;
     }
-    do {
-      this.index += 1;
-      if (this.index >= this.queue.length) {
-        if (this.settings?.settings.playbackMode === "shuffle") this.queue = shuffled(this.queue);
-        this.index = 0;
-      }
-    } while (this.failed.has(this.queue[this.index]));
+    const repeat = !this.shuffle && this.settings?.settings.playbackMode === "single";
+    if (!repeat || this.failed.has(this.queue[this.index])) {
+      do { this.move(1); } while (this.failed.has(this.queue[this.index]));
+    }
     this.play();
   }
 
@@ -259,6 +321,7 @@ export class BgmPlayer {
   }
 
   private persist() {
+    if (this.personal) return;
     try { window.localStorage.setItem(PREFERENCES_KEY, JSON.stringify(this.preferences)); }
     catch { /* Playback remains available for the current page. */ }
   }
@@ -281,6 +344,9 @@ export class BgmPlayer {
     if (this.disposed) return;
     this.update({
       available: this.queue.length > 0,
+      trackId: this.queue[this.index],
+      tracks: this.settings?.tracks ?? initialPlayerState.tracks,
+      shuffle: this.shuffle,
       suspended: this.suspended,
       status: this.status,
       volume: this.volume,

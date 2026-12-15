@@ -3,6 +3,7 @@
 import {AdminNotificationProvider} from '@/features/admin/notifications/AdminNotificationCenter';
 import {useAdminAuth} from '@/features/admin/auth/AdminAuthContext';
 import { useEffect } from "react";
+import { BgmProvider } from "@/components/bgm/BgmProvider";
 import { AdminAuthProvider } from "@/features/admin/auth/AdminAuthContext";
 import { AdminImageProcessingProvider } from "@/features/admin/media/AdminImageProcessingProvider.jsx";
 import { AdminToastProvider } from "@/features/admin/shared/AdminToastProvider.jsx";
@@ -25,7 +26,7 @@ export default function AdminProviders({ children }: Readonly<{ children: React.
         <AdminImageProcessingProvider>
           <AdminAuthProvider>
             <AdminToolbarProvider>
-              <AuthenticatedNotifications>{children}</AuthenticatedNotifications>
+              <AuthenticatedProviders>{children}</AuthenticatedProviders>
             </AdminToolbarProvider>
           </AdminAuthProvider>
         </AdminImageProcessingProvider>
@@ -34,4 +35,12 @@ export default function AdminProviders({ children }: Readonly<{ children: React.
   );
 }
 
-function AuthenticatedNotifications({children}:{children:React.ReactNode}){const {user}=useAdminAuth();return user?<AdminNotificationProvider key={user.id}>{children}</AdminNotificationProvider>:children;}
+function AuthenticatedProviders({ children }: { children: React.ReactNode }) {
+  const { user } = useAdminAuth();
+  if (!user) return children;
+  return (
+    <AdminNotificationProvider key={user.id}>
+      <BgmProvider>{children}</BgmProvider>
+    </AdminNotificationProvider>
+  );
+}

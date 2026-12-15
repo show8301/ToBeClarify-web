@@ -17,6 +17,9 @@ export type Preferences = { enabled?: boolean; volume?: number; muted?: boolean 
 export type PlayerStatus = "paused" | "loading" | "playing" | "error";
 export type PlayerState = {
   available: boolean;
+  trackId: string | undefined;
+  tracks: PublicBgm["tracks"];
+  shuffle: boolean;
   suspended: boolean;
   status: PlayerStatus;
   volume: number;

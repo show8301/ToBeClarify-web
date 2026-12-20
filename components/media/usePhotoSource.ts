@@ -47,7 +47,9 @@ export function usePhotoSource(src: string, candidates: PhotoSource[] | undefine
 
   return {
     url: active?.url ?? (sources.length && !failed ? undefined : src),
+    nativeUrl: sources.at(-1)?.url,
     nativeScale: choice?.nativeScale,
+    density,
     degraded: !!target && failed === target,
     onError: () => {
       if (active) {

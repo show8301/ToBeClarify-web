@@ -1,7 +1,7 @@
 "use client";
 
 import { Maximize2, Minus, Plus, RotateCcw, Scan } from "lucide-react";
-import { AnimatePresence, animate as animateValue, motion, useMotionValue, useReducedMotion } from "motion/react";
+import { AnimatePresence, animate as animateValue, motion, useMotionValue, useReducedMotion, useTransform } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { PhotoSource } from "./photoSources";
@@ -26,17 +26,21 @@ const distance=(a:ZoomFocus,b:ZoomFocus)=>Math.hypot(a.x-b.x,a.y-b.y);
 
 export default function ZoomablePhoto({src,alt,sources,placeholderSrc,onSwipe}:ZoomablePhotoProps){
   const [scale,setScale]=useState<number>(MIN_SCALE);
-  const [loaded,setLoaded]=useState(false);
+  const [loadedUrl,setLoadedUrl]=useState<string>();
+  const loaded = Boolean(loadedUrl);
+  const [zooming,setZooming]=useState(false);
   const [pinching,setPinching]=useState(false);
   const [viewportSize,setViewportSize]=useState({width:0,height:0});
   const zoomed=scale>MIN_SCALE+.01;
   const photo = usePhotoSource(src, sources, viewportSize, scale);
   const nativeScale = photo.nativeScale ?? 0;
   const maxScale = Math.max(MAX_SCALE, Math.min(nativeScale, 12));
-  const atNative = nativeScale > 0 && Math.abs(nativeScale - scale) < .01;
+  const atNative = scale === nativeScale;
   const hint = photo.degraded ? "高畫質版載入失敗，已保留可用圖片"
     : pinching ? "雙指縮放中"
-    : nativeScale && scale > nativeScale + .01 ? "已超過原圖解析度"
+    : atNative && (!loaded || loadedUrl !== photo.nativeUrl) ? "高畫質版載入中"
+    : zooming ? "縮放中"
+    : nativeScale && scale > nativeScale ? "已超過原圖解析度"
     : atNative ? "原像素顯示"
     : zoomed ? "拖曳移動 · 雙指開闔" : "雙指開闔 · 雙擊或滾輪放大";
   const viewportRef=useRef<HTMLDivElement|null>(null);
@@ -46,6 +50,12 @@ export default function ZoomablePhoto({src,alt,sources,placeholderSrc,onSwipe}:Z
   const x=useMotionValue(0);
   const y=useMotionValue(0);
   const scaleValue=useMotionValue<number>(MIN_SCALE);
+  // Animate relative to the last painted size. On settle, resize the box and
+  // remove the scale in the same frame so the browser repaints from the image.
+  const paintedScale = useMotionValue<number>(MIN_SCALE);
+  const canvasSize = useTransform(paintedScale, value => `${value * 100}%`);
+  const transformScale = useTransform(() => scaleValue.get() / paintedScale.get());
+  const willChange = useTransform(transformScale, value => value === 1 ? "auto" : "transform");
   const reduceMotion=useReducedMotion();
   const dragBounds={
     left:-viewportSize.width*(scale-1)/2,
@@ -54,6 +64,16 @@ export default function ZoomablePhoto({src,alt,sources,placeholderSrc,onSwipe}:Z
     bottom:viewportSize.height*(scale-1)/2,
   };
 
+  const settleZoom = useCallback(() => {
+    paintedScale.set(scaleValue.get());
+    setZooming(false);
+  }, [paintedScale, scaleValue]);
+  const snapPixel = useCallback((value: number) => Math.round(value * photo.density) / photo.density, [photo.density]);
+  const snapPosition = () => {
+    if (!atNative || pinching) return;
+    x.set(snapPixel(x.get()));
+    y.set(snapPixel(y.get()));
+  };
   const movePosition=useCallback((nextX:number,nextY:number)=>{
     x.stop();y.stop();
     if(reduceMotion){x.set(nextX);y.set(nextY);return}
@@ -76,12 +96,21 @@ export default function ZoomablePhoto({src,alt,sources,placeholderSrc,onSwipe}:Z
     }
     nextX=clamp(nextX,-maxX,maxX);
     nextY=clamp(nextY,-maxY,maxY);
+    if (nextScale === nativeScale) {
+      nextX = snapPixel(nextX);
+      nextY = snapPixel(nextY);
+    }
     setScale(nextScale);
     scaleValue.stop();
     if(nextScale===MIN_SCALE)resetPosition();else if(animate)movePosition(nextX,nextY);else{x.stop();y.stop();x.set(nextX);y.set(nextY)}
-    if(reduceMotion||!animate)scaleValue.set(nextScale);
-    else animateValue(scaleValue,nextScale,{type:"spring",stiffness:260,damping:28,mass:.8});
-  },[maxScale,movePosition,reduceMotion,resetPosition,scaleValue,viewportSize.height,viewportSize.width,x,y]);
+    if (reduceMotion || !animate) {
+      scaleValue.set(nextScale);
+      settleZoom();
+    } else {
+      setZooming(true);
+      animateValue(scaleValue,nextScale,{type:"spring",stiffness:260,damping:28,mass:.8,onComplete:settleZoom});
+    }
+  },[maxScale,movePosition,nativeScale,reduceMotion,resetPosition,scaleValue,settleZoom,snapPixel,viewportSize.height,viewportSize.width,x,y]);
 
   const stepZoom=useCallback((direction:-1|1,focus?:ZoomFocus)=>{
     const current=scaleValue.get();
@@ -108,6 +137,12 @@ export default function ZoomablePhoto({src,alt,sources,placeholderSrc,onSwipe}:Z
     return()=>observer.disconnect();
   },[]);
 
+  useEffect(() => () => {
+    scaleValue.stop();
+    x.stop();
+    y.stop();
+  }, [scaleValue, x, y]);
+
   const handleWheel=(event:React.WheelEvent<HTMLDivElement>)=>{
     event.preventDefault();
     if(Math.abs(event.deltaY)<3)return;
@@ -122,6 +157,7 @@ export default function ZoomablePhoto({src,alt,sources,placeholderSrc,onSwipe}:Z
         const midpoint=focusFromPointer((a.x+b.x)/2,(a.y+b.y)/2);
         const currentScale=scaleValue.get();
         x.stop();y.stop();scaleValue.stop();
+        setScale(currentScale);
         pinchGesture.current={
           startDistance:Math.max(distance(a,b),1),
           startScale:currentScale,
@@ -150,14 +186,19 @@ export default function ZoomablePhoto({src,alt,sources,placeholderSrc,onSwipe}:Z
     const nextY=clamp(midpoint.y-gesture.contentY*nextScale,-maxY,maxY);
     x.set(nextX);y.set(nextY);scaleValue.set(nextScale);setScale(nextScale);
   };
+  const finishPinch = () => {
+    pinchGesture.current = null;
+    setPinching(false);
+    const current = scaleValue.get();
+    if (current < MIN_SCALE + .02) setZoom(MIN_SCALE);
+    else if (Math.abs(current - nativeScale) < .01) setZoom(nativeScale, undefined, false);
+    else settleZoom();
+  };
   const handlePointerEnd=(event:React.PointerEvent<HTMLDivElement>)=>{
-    const wasPinching=pinchGesture.current!==null;
     if(event.pointerType==="touch")activeTouches.current.delete(event.pointerId);
-    if(wasPinching){
-      pinchGesture.current=null;
+    if(pinchGesture.current){
       swipeStart.current=null;
-      setPinching(false);
-      if(scaleValue.get()<MIN_SCALE+.02)setZoom(MIN_SCALE);
+      finishPinch();
       return;
     }
     const start=swipeStart.current;
@@ -168,7 +209,8 @@ export default function ZoomablePhoto({src,alt,sources,placeholderSrc,onSwipe}:Z
     if(Math.abs(offsetX)>70&&Math.abs(offsetX)>Math.abs(offsetY)*1.25)onSwipe(offsetX<0?1:-1);
   };
   const cancelPointers=()=>{
-    activeTouches.current.clear();pinchGesture.current=null;swipeStart.current=null;setPinching(false);
+    activeTouches.current.clear();swipeStart.current=null;
+    if (pinchGesture.current) finishPinch();
   };
 
   return <div ref={viewportRef} className={`zoom-photo${zoomed?" is-zoomed":""}${pinching?" is-pinching":""}`} onWheel={handleWheel} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerEnd} onPointerCancel={cancelPointers}>
@@ -180,7 +222,8 @@ export default function ZoomablePhoto({src,alt,sources,placeholderSrc,onSwipe}:Z
         dragConstraints={dragBounds}
         dragElastic={.04}
         dragMomentum={false}
-        style={{x,y,scale:scaleValue}}
+        onDragTransitionEnd={snapPosition}
+        style={{x,y,width:canvasSize,height:canvasSize,scale:transformScale,willChange}}
         initial={reduceMotion?false:{opacity:0}}
         animate={{opacity:1}}
         exit={{opacity:0}}
@@ -188,7 +231,7 @@ export default function ZoomablePhoto({src,alt,sources,placeholderSrc,onSwipe}:Z
         onDoubleClick={(event)=>setZoom(zoomed?MIN_SCALE:2.4,focusFromPointer(event.clientX,event.clientY))}
       >
         {placeholderSrc&&placeholderSrc!==src&&<img className={`zoom-photo-placeholder${loaded?" is-hidden":""}`} src={placeholderSrc} alt="" aria-hidden="true"/>}
-        <img className={loaded?"is-loaded":""} src={photo.url} alt={alt} draggable={false} decoding="async" onLoad={()=>setLoaded(true)} onError={photo.onError}/>
+        <img className={loaded?"is-loaded":""} src={photo.url} alt={alt} draggable={false} decoding="async" onLoad={()=>setLoadedUrl(photo.url)} onError={photo.onError}/>
       </motion.div>
     </AnimatePresence>
     <div className="zoom-photo-hint" aria-live="polite"><Maximize2 aria-hidden="true"/><span>{hint}</span></div>
